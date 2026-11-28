@@ -6,10 +6,13 @@ import { DEFAULT_AVATAR as MAPS_DEFAULT_AVATAR } from '../data/maps';
 import { DEFAULT_AVATAR as ROOM_DEFAULT_AVATAR } from './roomCore';
 import { INK_COLOR, deriveChibiPalette, solveAvatarPose } from './avatarPose';
 import {
+  HAIRCAP_LAYOUT,
   PAPER_DOLL_ACCESSORY_IDS,
   PAPER_DOLL_EYE_IDS,
   PAPER_DOLL_HAIR_IDS,
   PAPER_DOLL_OUTFIT_IDS,
+  getBodyPoseOffsetX,
+  getHeadOffsetX,
   normalizeAccessoryId,
   normalizeHairId,
   recolorPixelByRegion,
@@ -137,3 +140,31 @@ test('selective pixel recoloring preserves dark outlines and white highlights wh
   const [er, eg, eb] = recolorPixelByRegion(235, 118, 52, 'haircap', '#5894EE', '#4589E8', 'explorer');
   assert.ok(eb > er, `Expected blue-tinted explorer hair, got (${er},${eg},${eb})`);
 });
+
+test('head, haircap, and body per-pose offsets lock all outfits and hairstyles onto the vertical centerline', () => {
+  // Left/right haircap placements are exact horizontal mirrors for all 6 hairstyles
+  for (const hairId of PAPER_DOLL_HAIR_IDS) {
+    assert.equal(
+      HAIRCAP_LAYOUT[hairId].left.cx,
+      -HAIRCAP_LAYOUT[hairId].right.cx,
+      `Expected mirror symmetry for ${hairId} left/right cx`
+    );
+  }
+  // Asymmetric back haircaps are compensated back to x = 0 (no ear/ribbon drift)
+  assert.equal(HAIRCAP_LAYOUT.wuxia.back.cx, 6);
+  assert.equal(HAIRCAP_LAYOUT.bob.back.cx, 6);
+  assert.equal(HAIRCAP_LAYOUT.punk.back.cx, -6);
+  assert.equal(HAIRCAP_LAYOUT.punkBandana.back.cx, -6);
+
+  // Asymmetric arm-swing walk frames receive opposite neck-center compensation
+  assert.ok(getBodyPoseOffsetX('explorer', 'back_walk_2', 'up', true, false) < -4);
+  assert.ok(getBodyPoseOffsetX('pleated', 'back_walk_1', 'up', true, false) > 4);
+  assert.ok(getBodyPoseOffsetX('pleated', 'back_walk_2', 'up', true, false) < -4);
+  assert.equal(getBodyPoseOffsetX('explorer', 'back_idle_0', 'up', false, false), 0.5);
+
+  // Head view offsets keep front/back/side centered cleanly
+  assert.equal(getHeadOffsetX('down'), 0);
+  assert.equal(getHeadOffsetX('up'), 0.6);
+  assert.ok(getHeadOffsetX('right') > 0 && getHeadOffsetX('left') < 0);
+});
+

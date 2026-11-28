@@ -630,15 +630,15 @@ interface PartPlacement {
   width: number;
 }
 
-const HAIRCAP_LAYOUT: Record<PaperDollHairId, Record<PaperDollView, PartPlacement>> = {
+export const HAIRCAP_LAYOUT: Record<PaperDollHairId, Record<PaperDollView, PartPlacement>> = {
   bob: {
-    front: { cx: 0, topY: 0, width: 182 },
+    front: { cx: -4.5, topY: 0, width: 182 },
     left: { cx: -7, topY: -2, width: 194 },
     right: { cx: 7, topY: -2, width: 194 },
-    back: { cx: 0, topY: -1, width: 184 },
+    back: { cx: 6, topY: -1, width: 184 },
   },
   sailor: {
-    front: { cx: 2, topY: -2, width: 174 },
+    front: { cx: 1.5, topY: -2, width: 174 },
     left: { cx: 11, topY: -2, width: 172 },
     right: { cx: -11, topY: -2, width: 172 },
     back: { cx: 0, topY: -2, width: 172 },
@@ -647,33 +647,146 @@ const HAIRCAP_LAYOUT: Record<PaperDollHairId, Record<PaperDollView, PartPlacemen
     front: { cx: 5, topY: -5, width: 190 },
     left: { cx: -2, topY: -5, width: 198 },
     right: { cx: 2, topY: -5, width: 198 },
-    back: { cx: 0, topY: -3, width: 190 },
+    back: { cx: -1.5, topY: -3, width: 190 },
   },
   punk: {
-    front: { cx: 10, topY: -15, width: 176 },
-    left: { cx: 11, topY: -13, width: 182 },
-    right: { cx: -6, topY: -13, width: 176 },
-    back: { cx: 0, topY: -12, width: 176 },
+    front: { cx: 7, topY: -15, width: 176 },
+    left: { cx: 10, topY: -13, width: 182 },
+    right: { cx: -10, topY: -13, width: 176 },
+    back: { cx: -6, topY: -12, width: 176 },
   },
   punkBandana: {
-    front: { cx: 10, topY: -15, width: 174 },
-    left: { cx: 11, topY: -13, width: 180 },
-    right: { cx: -11, topY: -13, width: 180 },
-    back: { cx: 0, topY: -12, width: 176 },
+    front: { cx: 7.5, topY: -15, width: 174 },
+    left: { cx: 10, topY: -13, width: 180 },
+    right: { cx: -10, topY: -13, width: 180 },
+    back: { cx: -6, topY: -12, width: 176 },
   },
   wuxia: {
-    front: { cx: -2, topY: -30, width: 172 },
+    front: { cx: -6, topY: -30, width: 172 },
     left: { cx: 15, topY: -26, width: 186 },
     right: { cx: -15, topY: -26, width: 186 },
-    back: { cx: -1, topY: -28, width: 178 },
+    back: { cx: 6, topY: -28, width: 178 },
   },
 };
 
-function getBodyNeckOffsetX(dir: 'down' | 'up' | 'left' | 'right', isMoving: boolean, isSitting: boolean): number {
-  const walking = isMoving && !isSitting;
-  if (dir === 'left') return walking ? -4.5 : -1.5;
-  if (dir === 'right') return walking ? 5.0 : 2.5;
-  if (dir === 'up') return walking ? 2.0 : 0.5;
+/**
+ * 每套服装每一帧（待机 + 行走）按颈部/衣领实际像素中心反推的水平校正偏移（268px 角色坐标系）。
+ * 彻底消除挥臂、跨步或不对称挎包导致的包围盒中心偏移，让躯干脊柱始终与头部保持同一条垂直中轴线。
+ */
+const BODY_POSE_OFFSET_X: Record<PaperDollOutfitId, Partial<Record<string, number>>> = {
+  pleated: {
+    back_idle_0: 1.0,
+    back_walk_0: 3.2,
+    back_walk_1: 6.3,
+    back_walk_2: -5.4,
+    back_walk_3: -3.2,
+    front_idle_1: 1.0,
+    front_walk_0: 1.4,
+    front_walk_1: 1.9,
+    front_walk_2: 2.4,
+    front_walk_3: 2.4,
+    left_idle_0: 1.3,
+    left_idle_1: 0.9,
+    left_walk_0: 0.9,
+    right_walk_0: 1.3,
+    right_walk_1: 0.9,
+  },
+  sailor: {
+    back_idle_0: 1.0,
+    back_walk_0: 3.7,
+    back_walk_1: 6.0,
+    back_walk_2: -6.0,
+    back_walk_3: -3.3,
+    front_idle_0: 0.5,
+    front_idle_1: 1.0,
+    front_idle_2: 0.5,
+    front_walk_0: 0.5,
+    front_walk_1: 1.5,
+    front_walk_2: 2.0,
+    front_walk_3: 2.0,
+    left_idle_0: 2.6,
+    left_idle_1: 1.8,
+    left_walk_0: 0.5,
+    right_idle_0: -0.9,
+    right_idle_1: -1.3,
+    right_walk_0: 1.4,
+  },
+  explorer: {
+    back_idle_0: 0.5,
+    back_walk_0: 1.6,
+    back_walk_1: 6.6,
+    back_walk_2: -6.1,
+    back_walk_3: -3.8,
+    front_idle_0: 0.5,
+    front_idle_1: 1.0,
+    front_walk_1: 2.0,
+    front_walk_2: 3.6,
+    front_walk_3: 2.0,
+    left_idle_0: 1.3,
+    left_idle_1: 1.8,
+    left_walk_0: -0.5,
+    left_walk_1: -0.9,
+    right_idle_0: -0.9,
+    right_walk_0: 1.4,
+    right_walk_1: 0.5,
+  },
+  punk: {
+    back_idle_0: 0.5,
+    back_walk_0: 1.5,
+    back_walk_1: -5.9,
+    back_walk_2: 0.5,
+    back_walk_3: -3.3,
+    front_idle_0: 1.0,
+    front_idle_1: 0.5,
+    front_idle_2: 0.5,
+    front_walk_0: 1.5,
+    front_walk_1: 1.5,
+    front_walk_2: 3.5,
+    front_walk_3: 6.5,
+    left_idle_0: -1.3,
+    left_idle_1: -1.3,
+    left_walk_0: -4.1,
+    left_walk_1: -4.1,
+    right_idle_0: 2.2,
+    right_idle_1: 2.2,
+    right_walk_0: 3.2,
+    right_walk_1: 4.5,
+  },
+  wuxia: {
+    back_idle_0: 0.5,
+    back_walk_0: 1.0,
+    back_walk_1: -5.9,
+    back_walk_2: 2.0,
+    back_walk_3: -3.3,
+    front_idle_0: 1.0,
+    front_idle_2: -0.5,
+    front_walk_0: 1.0,
+    front_walk_1: 2.0,
+    front_walk_2: 3.5,
+    front_walk_3: 6.1,
+    left_walk_0: -1.8,
+    left_walk_1: -2.7,
+    right_idle_0: 0.9,
+    right_idle_1: 0.9,
+    right_walk_0: 3.2,
+    right_walk_1: 2.7,
+  },
+};
+
+export function getBodyPoseOffsetX(
+  outfitId: PaperDollOutfitId,
+  bodyPose: string,
+  _dir: 'down' | 'up' | 'left' | 'right',
+  _isMoving: boolean,
+  _isSitting: boolean
+): number {
+  return BODY_POSE_OFFSET_X[outfitId]?.[bodyPose] ?? 0;
+}
+
+export function getHeadOffsetX(dir: 'down' | 'up' | 'left' | 'right'): number {
+  if (dir === 'up') return 0.6;
+  if (dir === 'left') return -0.5;
+  if (dir === 'right') return 1.4;
   return 0;
 }
 
@@ -729,6 +842,7 @@ export function drawPaperDollAvatar(
 ): boolean {
   const parts = resolvePaperDollParts(avatar, dir, isMoving, isSitting, isCarrying, timeMs);
 
+  let effectiveBodyPose = parts.bodyPose;
   let bodyImg = getTintedPart(
     parts.bodyUrl,
     parts.hasCustomBody ? 'none' : 'body',
@@ -739,6 +853,7 @@ export function drawPaperDollAvatar(
   );
   if (!bodyImg && !parts.hasCustomBody) {
     const fallbackPose = dir === 'up' ? 'back_idle_0' : dir === 'left' ? 'left_idle_0' : dir === 'right' ? 'right_idle_0' : 'front_idle_0';
+    effectiveBodyPose = fallbackPose;
     const fallbackUrl = `${getBodyBaseDir(parts.outfitId)}/${fallbackPose}.png`;
     bodyImg = getTintedPart(
       fallbackUrl,
@@ -795,15 +910,16 @@ export function drawPaperDollAvatar(
       drawAnchoredBottomByHeight(ctx, bodyImg, 0, CHAR_SPACE_H, 142);
       ctx.restore();
     } else {
+      const isWalkFrame = effectiveBodyPose.includes('_walk_');
       const targetBodyH =
         dir === 'left' || dir === 'right'
-          ? isMoving && !isSitting
+          ? isWalkFrame
             ? 148
             : 150
-          : dir === 'up' && isMoving && !isSitting
+          : dir === 'up' && isWalkFrame
             ? 146
             : 140;
-      const bodyCx = getBodyNeckOffsetX(dir, isMoving, isSitting);
+      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, dir, isMoving, isSitting);
       drawAnchoredBottomByHeight(ctx, bodyImg, bodyCx, CHAR_SPACE_H, targetBodyH);
     }
   }
@@ -820,17 +936,18 @@ export function drawPaperDollAvatar(
 
   // ── Layer 2: 头部与五官 ──
   if (headImg) {
+    const headCx = getHeadOffsetX(dir);
     if (parts.hasCustomHead) {
       ctx.save();
       if (parts.mirrorSideAssets) ctx.scale(-1, 1);
       drawAnchoredBottomByHeight(ctx, headImg, 0, 165, 148);
       ctx.restore();
     } else if (dir === 'left' || dir === 'right') {
-      drawCenteredByWidth(ctx, headImg, 0, 15, 140);
+      drawCenteredByWidth(ctx, headImg, headCx, 15, 140);
     } else if (dir === 'up') {
-      drawCenteredByWidth(ctx, headImg, 0, 17, 156);
+      drawCenteredByWidth(ctx, headImg, headCx, 17, 156);
     } else {
-      drawCenteredByWidth(ctx, headImg, 0, 17, 158);
+      drawCenteredByWidth(ctx, headImg, headCx, 17, 158);
     }
   }
 
