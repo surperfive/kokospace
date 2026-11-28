@@ -7,6 +7,7 @@ import {
   FloatingReaction,
   FurnitureItem,
   FurnitureType,
+  MapOcclusionProp,
   MapThemeDefinition,
   PlayerState,
   StageWidgetPlugin,
@@ -14,6 +15,7 @@ import {
 } from '../types/metaverse';
 import { drawChibiAvatar } from '../lib/avatarRenderer';
 import { bubbleVisual } from '../lib/chatBubble';
+import { buildDepthRenderOrder, type DepthActor } from '../lib/depthOcclusion';
 import {
   CARRY,
   NPC_CARRY_TARGET,
@@ -778,17 +780,18 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
 
           const halfViewW = cw / (2 * currentZoom) + 32;
           const halfViewH = ch / (2 * currentZoom) + 32;
+          const viewBounds = {
+            minX: camX - halfViewW,
+            minY: camY - halfViewH,
+            maxX: camX + halfViewW,
+            maxY: camY + halfViewH,
+          };
           drawFlatVectorMap(
             ctx,
             theme,
             items,
             isEditingNow,
-            {
-              minX: camX - halfViewW,
-              minY: camY - halfViewH,
-              maxX: camX + halfViewW,
-              maxY: camY + halfViewH,
-            },
+            viewBounds,
             baseScreenRect
           );
 
@@ -950,51 +953,106 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
             npcWorldPosRef.current = { x: groundNpcPose.x, y: groundNpcPose.y };
           }
 
-          let npcDrawn = Boolean(npcCarrier);
-
+          // 2.5D 深度遮挡排序：把所有地面玩家、巡逻 NPC 与地图独立摆件按脚底与斜向基准线统一排序
+          const groundPlayerMap = new Map<string, PlayerState>();
+          const ridersByCarrier = new Map<string, PlayerState[]>();
+          const orphanRiders: PlayerState[] = [];
           for (const p of renderList) {
-            // 被扛的人留到最后画，保证压在扛人者身上而不是被挡住
-            if (p.carriedBy) continue;
-            // NPC 按实时 y 插进玩家序列：站在她前面的玩家能挡住她，反之亦然
-            if (!npcDrawn && groundNpcPose.y < p.y) {
-              npcDrawn = true;
-              drawNpc(ctx, groundNpcPose, npcElapsedMs, { scale: npcScale });
+            if (!p.carriedBy) {
+              groundPlayerMap.set(p.id, p);
             }
-            drawPlayer(p);
           }
-          if (!npcDrawn) drawNpc(ctx, groundNpcPose, npcElapsedMs, { scale: npcScale });
+          for (const p of renderList) {
+            if (!p.carriedBy) continue;
+            if (groundPlayerMap.has(p.carriedBy)) {
+              const list = ridersByCarrier.get(p.carriedBy) ?? [];
+              list.push(p);
+              ridersByCarrier.set(p.carriedBy, list);
+            } else {
+              orphanRiders.push(p);
+            }
+          }
 
-          // 被举在头顶的见习修女：画在所有地面玩家之后，压在举人者头顶双手之上
-          if (npcCarrier) {
-            const bob = npcCarrier.isMoving ? Math.sin(now / 120) * 2.5 : Math.sin(now / 360) * 1.2;
-            const liftedPose: NpcPose = {
-              state: 'lifted',
-              row: 2,
-              frame: Math.floor((npcElapsedMs / 1000) * 14) % NPC.cols,
-              x: npcCarrier.x,
-              y: npcCarrier.y - 60 * playerScale + bob,
-              facing: liftState.lastFacing,
-              theta: npcElapsedMs * 0.0082,
-              blink: baseNpcPose.blink,
-              dust: 0,
-            };
-            drawNpc(ctx, liftedPose, npcElapsedMs, {
-              scale: 0.86 * npcScale,
-              hideShadow: true,
-              lifted: true,
+          const depthActors: DepthActor[] = [];
+          for (const p of groundPlayerMap.values()) {
+            depthActors.push({
+              id: p.id,
+              x: p.x,
+              footY: p.y + 16,
+              isSitting: p.isSitting,
+              seatId: p.seatId,
+            });
+          }
+          if (!npcCarrier) {
+            depthActors.push({
+              id: '__npc__',
+              x: groundNpcPose.x,
+              footY: groundNpcPose.y + 2,
             });
           }
 
-          for (const p of renderList) {
-            if (!p.carriedBy) continue;
-            const carrier = renderList.find((c) => c.id === p.carriedBy);
-            if (!carrier) {
-              drawPlayer(p);
+          const occlusionProps: MapOcclusionProp[] = theme.occlusionProps ?? [];
+          const depthOrder = buildDepthRenderOrder(depthActors, occlusionProps);
+
+          for (const entry of depthOrder) {
+            if (entry.kind === 'prop') {
+              const prop = entry.prop;
+              const propImg = getOcclusionPropImage(prop.src);
+              if (
+                !propImg ||
+                prop.x + prop.width < viewBounds.minX ||
+                prop.x > viewBounds.maxX ||
+                prop.y + prop.height < viewBounds.minY ||
+                prop.y > viewBounds.maxY
+              ) {
+                continue;
+              }
+              ctx.drawImage(propImg, prop.x, prop.y, prop.width, prop.height);
               continue;
             }
-            // 骑在扛人者肩上：抬高到头顶之上、缩小一圈，跟着走路的节奏轻轻晃
-            const bob = carrier.isMoving ? Math.sin(now / 120) * 2.5 : 0;
-            drawPlayer(p, carrier.x, carrier.y - 62 * playerScale + bob, 0.78, true);
+
+            if (entry.id === '__npc__') {
+              drawNpc(ctx, groundNpcPose, npcElapsedMs, { scale: npcScale });
+              continue;
+            }
+
+            const p = groundPlayerMap.get(entry.id);
+            if (!p) continue;
+            drawPlayer(p);
+
+            // 被举在头顶的见习修女紧跟举人者同一深度层绘制，既稳稳压在头顶又服从前景摆件遮挡
+            if (npcCarrier && npcCarrier.id === p.id) {
+              const bob = p.isMoving ? Math.sin(now / 120) * 2.5 : Math.sin(now / 360) * 1.2;
+              const liftedPose: NpcPose = {
+                state: 'lifted',
+                row: 2,
+                frame: Math.floor((npcElapsedMs / 1000) * 14) % NPC.cols,
+                x: p.x,
+                y: p.y - 60 * playerScale + bob,
+                facing: liftState.lastFacing,
+                theta: npcElapsedMs * 0.0082,
+                blink: baseNpcPose.blink,
+                dust: 0,
+              };
+              drawNpc(ctx, liftedPose, npcElapsedMs, {
+                scale: 0.86 * npcScale,
+                hideShadow: true,
+                lifted: true,
+              });
+            }
+
+            // 骑在肩上的玩家同样紧跟扛人者同一深度层绘制
+            const riders = ridersByCarrier.get(p.id);
+            if (riders) {
+              const bob = p.isMoving ? Math.sin(now / 120) * 2.5 : 0;
+              for (const rider of riders) {
+                drawPlayer(rider, p.x, p.y - 62 * playerScale + bob, 0.78, true);
+              }
+            }
+          }
+
+          for (const orphan of orphanRiders) {
+            drawPlayer(orphan);
           }
 
           ctx.restore();
@@ -1468,6 +1526,20 @@ function getArtImage(src: string): HTMLImageElement | null {
   const img = new Image();
   img.src = src;
   artImageCache.set(src, img);
+  return null;
+}
+
+/** 地图前景遮挡摆件的透明 PNG 缓存 */
+const occlusionPropCache = new Map<string, HTMLImageElement>();
+
+function getOcclusionPropImage(src: string): HTMLImageElement | null {
+  const cached = occlusionPropCache.get(src);
+  if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+  if (typeof Image === 'undefined') return null;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+  occlusionPropCache.set(src, img);
   return null;
 }
 

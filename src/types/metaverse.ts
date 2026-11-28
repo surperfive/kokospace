@@ -79,6 +79,27 @@ export interface MapZone {
   height: number;
 }
 
+export interface MapOcclusionProp {
+  id: string;
+  /** 摆件透明 PNG 路径（如 /assets/maps/props/sofa_left.png） */
+  src: string;
+  /** 世界坐标系下的绘制矩形 */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /**
+   * 2.5D 前后遮挡判定基准线（世界坐标两点连线）：
+   * 角色脚底 (x, footY) 位于线段上方 (footY < baselineY(x)) 时被该摆件遮挡，
+   * 位于线段下方 (footY >= baselineY(x)) 时显示在摆件前方。
+   */
+  sortLine: { x1: number; y1: number; x2: number; y2: number };
+  /** 绑定到该摆件的座位 id：角色坐在此摆件上时始终绘制在摆件前方 */
+  seatIds?: string[];
+  /** 摆件之间的基础叠放顺序 Y */
+  layerOrderY: number;
+}
+
 export interface MapThemeDefinition {
   id: MapId;
   name: string;
@@ -117,6 +138,8 @@ export interface MapThemeDefinition {
     /** 底部控制条左右安全内边距百分比（避开左右音箱） */
     bottomSideInsetPct?: number;
   };
+  /** 地图上的独立透明摆件层，用于按脚底位置与角色/NPC 动态进行 2.5D 前后遮挡排序 */
+  occlusionProps?: MapOcclusionProp[];
   spawnPoint: { x: number; y: number };
   zones: MapZone[];
   defaultFurniture: FurnitureItem[];
