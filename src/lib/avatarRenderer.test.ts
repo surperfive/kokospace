@@ -85,7 +85,10 @@ test('all swappable combinations and custom uploaded layer overrides resolve cle
           for (const dir of dirs) {
             for (const isMoving of [false, true]) {
               const p = resolvePaperDollParts(cfg, dir, isMoving, false, false, 140);
-              for (const url of [p.bodyUrl, p.headUrl, p.hairUrl]) {
+              const urls = p.backHairUrl
+                ? [p.bodyUrl, p.headUrl, p.hairUrl, p.backHairUrl]
+                : [p.bodyUrl, p.headUrl, p.hairUrl];
+              for (const url of urls) {
                 const diskPath = path.join(publicDir, url.replace(/^\//, ''));
                 assert.ok(fs.existsSync(diskPath), `Missing swappable PNG asset: ${diskPath}`);
               }
@@ -139,10 +142,17 @@ test('selective pixel recoloring preserves dark outlines and white highlights wh
   // Explorer orange hair shifts to blue while beige hat stays protected when outfitColor is default
   const [er, eg, eb] = recolorPixelByRegion(235, 118, 52, 'haircap', '#5894EE', '#4589E8', 'explorer');
   assert.ok(eb > er, `Expected blue-tinted explorer hair, got (${er},${eg},${eb})`);
+  // Sakura pink hair shifts to sky blue while checkered bow gold squares stay protected
+  const [sr, sg, sb] = recolorPixelByRegion(252, 195, 206, 'haircap', '#5894EE', '#4589E8', 'sakura');
+  assert.ok(sb > sr, `Expected blue-tinted sakura hair, got (${sr},${sg},${sb})`);
+  assert.deepEqual(recolorPixelByRegion(240, 160, 100, 'haircap', '#5894EE', '#4589E8', 'sakura'), [240, 160, 100]);
+  // Sakura burgundy dress shifts to emerald green while pale blue-white socks stay untouched
+  const [dr, dg, db] = recolorPixelByRegion(120, 62, 66, 'body', '#FCE2D4', '#3EC495', 'sakura');
+  assert.ok(dg > dr && dg > db, `Expected green-tinted sakura dress, got (${dr},${dg},${db})`);
 });
 
 test('head, haircap, and body per-pose offsets lock all outfits and hairstyles onto the vertical centerline', () => {
-  // Left/right haircap placements are exact horizontal mirrors for all 6 hairstyles
+  // Left/right haircap placements are exact horizontal mirrors for all hairstyles
   for (const hairId of PAPER_DOLL_HAIR_IDS) {
     assert.equal(
       HAIRCAP_LAYOUT[hairId].left.cx,
@@ -155,11 +165,14 @@ test('head, haircap, and body per-pose offsets lock all outfits and hairstyles o
   assert.equal(HAIRCAP_LAYOUT.bob.back.cx, 6);
   assert.equal(HAIRCAP_LAYOUT.punk.back.cx, -6);
   assert.equal(HAIRCAP_LAYOUT.punkBandana.back.cx, -6);
+  assert.equal(HAIRCAP_LAYOUT.sakura.back.cx, -2);
 
   // Asymmetric arm-swing walk frames receive opposite neck-center compensation
   assert.ok(getBodyPoseOffsetX('explorer', 'back_walk_2', 'up', true, false) < -4);
   assert.ok(getBodyPoseOffsetX('pleated', 'back_walk_1', 'up', true, false) > 4);
   assert.ok(getBodyPoseOffsetX('pleated', 'back_walk_2', 'up', true, false) < -4);
+  assert.ok(getBodyPoseOffsetX('sakura', 'back_walk_2', 'up', true, false) < -4);
+  assert.ok(getBodyPoseOffsetX('sakura', 'front_walk_3', 'down', true, false) > 4);
   assert.equal(getBodyPoseOffsetX('explorer', 'back_idle_0', 'up', false, false), 0.5);
 
   // Head view offsets keep front/back/side centered cleanly

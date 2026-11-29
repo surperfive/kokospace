@@ -10,6 +10,7 @@ export const PAPER_DOLL_HAIR_IDS = [
   'punk',
   'punkBandana',
   'wuxia',
+  'sakura',
 ] as const;
 export type PaperDollHairId = (typeof PAPER_DOLL_HAIR_IDS)[number];
 
@@ -23,6 +24,10 @@ export const PAPER_DOLL_EYE_IDS = [
   'punk',
   'punkGrin',
   'punkSerious',
+  'sakura',
+  'sakuraHappy',
+  'sakuraSweet',
+  'sakuraShy',
 ] as const;
 export type PaperDollEyeId = (typeof PAPER_DOLL_EYE_IDS)[number];
 
@@ -32,6 +37,7 @@ export const PAPER_DOLL_OUTFIT_IDS = [
   'explorer',
   'punk',
   'wuxia',
+  'sakura',
 ] as const;
 export type PaperDollOutfitId = (typeof PAPER_DOLL_OUTFIT_IDS)[number];
 
@@ -46,6 +52,7 @@ export function normalizeHairId(id: string | undefined): PaperDollHairId {
   if (id === 'punk' || id === 'spiky' || id === 'short') return 'punk';
   if (id === 'punkBandana') return 'punkBandana';
   if (id === 'wuxia') return 'wuxia';
+  if (id === 'sakura') return 'sakura';
   return 'bob';
 }
 
@@ -58,6 +65,10 @@ export function normalizeEyeId(id: string | undefined): PaperDollEyeId {
   if (id === 'punk' || id === 'cool') return 'punk';
   if (id === 'punkGrin') return 'punkGrin';
   if (id === 'punkSerious') return 'punkSerious';
+  if (id === 'sakura') return 'sakura';
+  if (id === 'sakuraHappy') return 'sakuraHappy';
+  if (id === 'sakuraSweet') return 'sakuraSweet';
+  if (id === 'sakuraShy') return 'sakuraShy';
   return 'rainbow';
 }
 
@@ -66,6 +77,7 @@ export function normalizeOutfitId(id: string | undefined): PaperDollOutfitId {
   if (id === 'explorer' || id === 'overalls' || id === 'knit') return 'explorer';
   if (id === 'punk' || id === 'hoodie' || id === 'techwear') return 'punk';
   if (id === 'wuxia') return 'wuxia';
+  if (id === 'sakura') return 'sakura';
   return 'pleated';
 }
 
@@ -78,17 +90,19 @@ export interface ResolvedPaperDollParts {
   dir: 'down' | 'up' | 'left' | 'right';
   view: PaperDollView;
   mirrorSideAssets: boolean;
-  /** 第 1 层：服装与身体（全部 5 套均为完整 24 帧拆分层或用户自定义 PNG） */
+  /** 第 0 层（可选）：长发背层，位于身体服饰之后并随头部微律动 */
+  backHairUrl: string | null;
+  /** 第 1 层：服装与身体（全部 6 套均为完整 24 帧拆分层或用户自定义 PNG） */
   useUserBody: boolean;
   bodyPose: string;
   bodyUrl: string;
   outfitId: PaperDollOutfitId;
   outfitUrl: string | null;
-  /** 第 2 层：头部与五官（全部 9 种均为 4 向原生头脸拆分层或用户自定义 PNG） */
+  /** 第 2 层：头部与五官（全部 13 种均为 4 向原生头脸拆分层或用户自定义 PNG） */
   headUrl: string;
   eyeId: PaperDollEyeId;
   eyeOverlayUrl: string | null;
-  /** 第 3 层：发型与帽子（全部 6 款均为 4 向开放脸部镂空发帽拆分层或用户自定义 PNG） */
+  /** 第 3 层：发型与帽子（全部 7 款均为 4 向开放脸部镂空发帽拆分层或用户自定义 PNG） */
   useUserHairCap: boolean;
   hairId: PaperDollHairId;
   hairUrl: string;
@@ -117,6 +131,9 @@ function getHeadUrlForEye(eyeId: PaperDollEyeId, dir: 'down' | 'up' | 'left' | '
     if (eyeId === 'punk' || eyeId === 'punkGrin' || eyeId === 'punkSerious') {
       return `${PACKS_BASE_PATH}/punk/head/back_blank.png`;
     }
+    if (eyeId === 'sakura' || eyeId === 'sakuraHappy' || eyeId === 'sakuraSweet' || eyeId === 'sakuraShy') {
+      return `${PACKS_BASE_PATH}/sakura/head/back_blank.png`;
+    }
     return `${USER_LAYERS_BASE_PATH}/head/back_blank.png`;
   }
 
@@ -144,6 +161,14 @@ function getHeadUrlForEye(eyeId: PaperDollEyeId, dir: 'down' | 'up' | 'left' | '
       return `${PACKS_BASE_PATH}/punk/head/${side}_grin.png`;
     case 'punkSerious':
       return `${PACKS_BASE_PATH}/punk/head/${side}_serious.png`;
+    case 'sakura':
+      return `${PACKS_BASE_PATH}/sakura/head/${side}_gentle.png`;
+    case 'sakuraHappy':
+      return `${PACKS_BASE_PATH}/sakura/head/${side}_happy.png`;
+    case 'sakuraSweet':
+      return `${PACKS_BASE_PATH}/sakura/head/${side}_sweet.png`;
+    case 'sakuraShy':
+      return `${PACKS_BASE_PATH}/sakura/head/${side}_shy.png`;
   }
 }
 
@@ -162,7 +187,15 @@ function getHairCapUrl(hairId: PaperDollHairId, dir: 'down' | 'up' | 'left' | 'r
       return `${PACKS_BASE_PATH}/punk/haircap/bandana_${dirName}.png`;
     case 'wuxia':
       return `${PACKS_BASE_PATH}/wuxia/haircap/${dirName}.png`;
+    case 'sakura':
+      return `${PACKS_BASE_PATH}/sakura/haircap/${dirName}.png`;
   }
+}
+
+function getBackHairCapUrl(hairId: PaperDollHairId, dir: 'down' | 'up' | 'left' | 'right'): string | null {
+  if (hairId !== 'sakura' || dir === 'up') return null;
+  const dirName = dir === 'down' ? 'front' : dir;
+  return `${PACKS_BASE_PATH}/sakura/haircap/${dirName}_back.png`;
 }
 
 /**
@@ -206,7 +239,7 @@ export function resolvePaperDollParts(
     } else {
       if (dir === 'up') {
         const seq =
-          outfitId === 'pleated' || outfitId === 'sailor'
+          outfitId === 'pleated' || outfitId === 'sailor' || outfitId === 'sakura'
             ? ['back_walk_0', 'back_walk_1', 'back_walk_2', 'back_walk_3']
             : ['back_walk_0', 'back_idle_0', 'back_walk_2', 'back_idle_0'];
         bodyPose = seq[stepIdx];
@@ -218,7 +251,7 @@ export function resolvePaperDollParts(
         bodyPose = seq[stepIdx];
       } else {
         const seq =
-          outfitId === 'pleated'
+          outfitId === 'pleated' || outfitId === 'sakura'
             ? ['front_walk_0', 'front_idle_0', 'front_walk_2', 'front_idle_2']
             : ['front_walk_0', 'front_idle_0', 'front_walk_1', 'front_idle_2'];
         bodyPose = seq[stepIdx];
@@ -227,16 +260,18 @@ export function resolvePaperDollParts(
     bodyUrl = `${getBodyBaseDir(outfitId)}/${bodyPose}.png`;
   }
 
-  // ── Layer 2: 头部与五官（9 种原生 4 向头脸） ──
+  // ── Layer 2: 头部与五官（13 种原生 4 向头脸） ──
   const headUrl = customHead || getHeadUrlForEye(eyeId, dir);
 
-  // ── Layer 3: 发型与帽子（6 款原生 4 向发帽） ──
+  // ── Layer 0 & Layer 3: 发型与帽子（7 款原生 4 向发帽，长发自动拆出背层） ──
   const hairUrl = customHairCap || getHairCapUrl(hairId, dir);
+  const backHairUrl = customHairCap ? null : getBackHairCapUrl(hairId, dir);
 
   return {
     dir,
     view,
     mirrorSideAssets,
+    backHairUrl,
     useUserBody: !customBody,
     bodyPose,
     bodyUrl,
@@ -382,12 +417,15 @@ export function recolorPixelByRegion(
       } else if (styleHint === 'punk') {
         // 深炭灰皮夹克/牛仔裤（保留高光金属链条与暖肤色）
         matchGarment = s < 0.32 && l >= 0.16 && l <= 0.48;
+      } else if (styleHint === 'sakura') {
+        // 绯红/酒红盘扣裙与长靴（严格保护浅蓝白袜与暖肤色）
+        matchGarment = r > g + 12 && r >= b + 6 && (h < 0.08 || h > 0.88) && l >= 0.14 && l <= 0.62;
       }
 
       if (matchGarment) {
         const [tr, tg, tb] = parseHexRgb(outfitUpper);
         const [th, ts, tl] = rgbToHsl(tr, tg, tb);
-        const refL = styleHint === 'punk' ? 0.30 : 0.50;
+        const refL = styleHint === 'punk' ? 0.30 : styleHint === 'sakura' ? 0.36 : 0.50;
         const deltaL = l - refL;
         const isLightAccent = l > 0.68;
         const outL = clamp(tl + deltaL * 0.78, 0.10, 0.92);
@@ -401,8 +439,12 @@ export function recolorPixelByRegion(
   if (mode === 'hair' || mode === 'haircap') {
     const hairUpper = (primaryHex || DEFAULT_HAIR_HEX).toUpperCase();
     const capUpper = (secondaryHex || DEFAULT_OUTFIT_HEX).toUpperCase();
+    const isSakuraBowRed =
+      r > 160 && g < 115 && b < 100 && r - b > 75 && (h < 0.06 || h > 0.96);
+    const isSakuraBowGold =
+      r > 175 && g > 110 && g > b + 20 && h >= 0.04 && h <= 0.14 && s > 0.42;
 
-    // 1. 头发区域（按不同套装底发色精准匹配，避免误染帽檐/护目镜/发带）
+    // 1. 头发区域（按不同套装底发色精准匹配，避免误染帽檐/护目镜/发带/格子蝴蝶结）
     if (hairUpper !== DEFAULT_HAIR_HEX) {
       let matchHair = false;
       if (!styleHint || styleHint === 'bob') {
@@ -422,6 +464,15 @@ export function recolorPixelByRegion(
         // 深褐高马尾（严格保护大红丝带 r - g > 48 与暖肤耳）
         const isRedRibbon = r > 115 && r - g > 42 && (h < 0.06 || h > 0.92);
         matchHair = !isRedRibbon && !isWarmSkinPixel(r, g, b, h, s, l) && l >= 0.15 && l <= 0.46;
+      } else if (styleHint === 'sakura') {
+        // 樱粉长发（严格保护红金棋盘蝴蝶结与侧面暖肤耳）
+        matchHair =
+          !isSakuraBowRed &&
+          !isSakuraBowGold &&
+          !isWarmSkinPixel(r, g, b, h, s, l) &&
+          r > 125 &&
+          r > g + 14 &&
+          (h >= 0.85 || h <= 0.04);
       }
 
       if (matchHair) {
@@ -432,7 +483,9 @@ export function recolorPixelByRegion(
             ? 0.30
             : styleHint === 'sailor'
               ? 0.44
-              : 0.56;
+              : styleHint === 'sakura'
+                ? 0.72
+                : 0.56;
         const lumFactor = clamp((l - refL) / 0.28, -0.75, 0.95);
         const contrastAmp = clamp(0.18 * (1 - Math.abs(tl - 0.5) * 0.65), 0.10, 0.20);
         const outL = clamp(tl + lumFactor * contrastAmp, 0.08, 0.96);
@@ -456,6 +509,9 @@ export function recolorPixelByRegion(
       } else if (styleHint === 'punk' || styleHint === 'punkBandana') {
         // 朋克头巾深蓝灰织带
         matchCap = b >= r && s > 0.06 && s < 0.32 && l >= 0.18 && l <= 0.44;
+      } else if (styleHint === 'sakura') {
+        // 格子蝴蝶结红格随服饰主题色联动，保留暖金格纹理
+        matchCap = isSakuraBowRed;
       }
 
       if (matchCap) {
@@ -667,6 +723,12 @@ export const HAIRCAP_LAYOUT: Record<PaperDollHairId, Record<PaperDollView, PartP
     right: { cx: -15, topY: -26, width: 186 },
     back: { cx: 6, topY: -28, width: 178 },
   },
+  sakura: {
+    front: { cx: 2.5, topY: 1, width: 186 },
+    left: { cx: 8, topY: 0, width: 182 },
+    right: { cx: -8, topY: 0, width: 182 },
+    back: { cx: -2, topY: 1, width: 186 },
+  },
 };
 
 /**
@@ -770,6 +832,28 @@ const BODY_POSE_OFFSET_X: Record<PaperDollOutfitId, Partial<Record<string, numbe
     right_idle_1: 0.9,
     right_walk_0: 3.2,
     right_walk_1: 2.7,
+  },
+  sakura: {
+    front_idle_0: -0.4,
+    front_idle_1: 0.6,
+    front_idle_2: -1.4,
+    back_idle_0: -0.5,
+    left_idle_0: 0.1,
+    left_idle_1: -0.1,
+    right_idle_0: 0.6,
+    right_idle_1: -0.5,
+    front_walk_0: 1.0,
+    front_walk_1: 0.9,
+    front_walk_2: 3.1,
+    front_walk_3: 5.6,
+    back_walk_0: 1.0,
+    back_walk_1: 1.1,
+    back_walk_2: -6.3,
+    back_walk_3: -3.9,
+    left_walk_0: -0.2,
+    left_walk_1: -1.2,
+    right_walk_0: 1.3,
+    right_walk_1: 1.1,
   },
 };
 
@@ -879,6 +963,16 @@ export function drawPaperDollAvatar(
     parts.hasCustomHairCap,
     parts.hairId
   );
+  const backHairImg = parts.backHairUrl
+    ? getTintedPart(
+        parts.backHairUrl,
+        'haircap',
+        avatar.hairColor,
+        avatar.outfitColor,
+        false,
+        parts.hairId
+      )
+    : null;
 
   if (!bodyImg && !headImg) return false;
 
@@ -902,6 +996,23 @@ export function drawPaperDollAvatar(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
+  // ── 头部微律动（与身体解耦，走路/举起时自然微弹；长发背层共享该律动） ──
+  const headBob =
+    isMoving && !isSitting
+      ? Math.sin((timeMs / 138) * Math.PI) * 2.4
+      : isCarrying
+        ? Math.sin(timeMs * 0.006) * 1.4
+        : 0;
+
+  // ── Layer 0: 长发背层（位于身体服饰之后，防止遮挡衣领与盘扣） ──
+  if (backHairImg) {
+    const hl = HAIRCAP_LAYOUT[parts.hairId][parts.view];
+    ctx.save();
+    ctx.translate(0, headBob);
+    drawCenteredByWidth(ctx, backHairImg, hl.cx, hl.topY, hl.width);
+    ctx.restore();
+  }
+
   // ── Layer 1: 服装与身体 ──
   if (bodyImg) {
     if (parts.hasCustomBody) {
@@ -924,13 +1035,6 @@ export function drawPaperDollAvatar(
     }
   }
 
-  // ── 头部微律动（与身体解耦，走路/举起时自然微弹） ──
-  const headBob =
-    isMoving && !isSitting
-      ? Math.sin((timeMs / 138) * Math.PI) * 2.4
-      : isCarrying
-        ? Math.sin(timeMs * 0.006) * 1.4
-        : 0;
   ctx.save();
   ctx.translate(0, headBob);
 
@@ -980,6 +1084,7 @@ export function preloadCorePaperDollAssets() {
     `${PACKS_BASE_PATH}/explorer/body`,
     `${PACKS_BASE_PATH}/punk/body`,
     `${PACKS_BASE_PATH}/wuxia/body`,
+    `${PACKS_BASE_PATH}/sakura/body`,
   ];
   const idlePoses = [
     'front_idle_0',
@@ -1012,7 +1117,10 @@ export function preloadCorePaperDollAssets() {
     `${PACKS_BASE_PATH}/explorer/head/front_happy.png`,
     `${PACKS_BASE_PATH}/punk/haircap/front.png`,
     `${PACKS_BASE_PATH}/punk/head/front_smile.png`,
-    `${PACKS_BASE_PATH}/wuxia/haircap/front.png`
+    `${PACKS_BASE_PATH}/wuxia/haircap/front.png`,
+    `${PACKS_BASE_PATH}/sakura/haircap/front.png`,
+    `${PACKS_BASE_PATH}/sakura/haircap/front_back.png`,
+    `${PACKS_BASE_PATH}/sakura/head/front_gentle.png`
   );
   for (const u of urls) {
     getRawPartImage(u);

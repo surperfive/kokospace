@@ -7,6 +7,7 @@ export type HairStyle =
   | 'punk'
   | 'punkBandana'
   | 'wuxia'
+  | 'sakura'
   | string;
 export type EyeStyle =
   | 'rainbow'
@@ -18,8 +19,12 @@ export type EyeStyle =
   | 'punk'
   | 'punkGrin'
   | 'punkSerious'
+  | 'sakura'
+  | 'sakuraHappy'
+  | 'sakuraSweet'
+  | 'sakuraShy'
   | string;
-export type OutfitStyle = 'pleated' | 'sailor' | 'explorer' | 'punk' | 'wuxia' | string;
+export type OutfitStyle = 'pleated' | 'sailor' | 'explorer' | 'punk' | 'wuxia' | 'sakura' | string;
 export type AccessoryStyle = 'cap' | 'none' | string;
 
 export interface CustomAvatarLayers {

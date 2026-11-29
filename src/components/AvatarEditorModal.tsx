@@ -54,6 +54,13 @@ const THEME_PRESETS = [
     eyeStyle: 'punkGrin',
     outfitStyle: 'wuxia',
   },
+  {
+    id: 'sakura',
+    label: '樱粉和风',
+    hairStyle: 'sakura',
+    eyeStyle: 'sakura',
+    outfitStyle: 'sakura',
+  },
 ];
 
 const HAIR_OPTIONS = [
@@ -63,6 +70,7 @@ const HAIR_OPTIONS = [
   { id: 'punk', label: '朋克护目镜', thumb: '/assets/avatar-parts/packs/punk/haircap/front.png' },
   { id: 'punkBandana', label: '朋克头巾', thumb: '/assets/avatar-parts/packs/punk/haircap/bandana_front.png' },
   { id: 'wuxia', label: '古风高马尾', thumb: '/assets/avatar-parts/packs/wuxia/haircap/front.png' },
+  { id: 'sakura', label: '樱粉长发', thumb: '/assets/avatar-parts/packs/sakura/haircap/thumb.png' },
 ];
 
 const EYE_OPTIONS = [
@@ -74,6 +82,10 @@ const EYE_OPTIONS = [
   { id: 'explorer', label: '探险琥珀眸', thumb: '/assets/avatar-parts/packs/explorer/head/front_happy.png' },
   { id: 'punk', label: '帅气创可贴', thumb: '/assets/avatar-parts/packs/punk/head/front_smile.png' },
   { id: 'punkGrin', label: '张扬露齿笑', thumb: '/assets/avatar-parts/packs/punk/head/front_grin.png' },
+  { id: 'sakura', label: '樱粉甜眸', thumb: '/assets/avatar-parts/packs/sakura/head/front_gentle.png' },
+  { id: 'sakuraHappy', label: '樱粉元气笑', thumb: '/assets/avatar-parts/packs/sakura/head/front_happy.png' },
+  { id: 'sakuraSweet', label: '樱粉眯眼笑', thumb: '/assets/avatar-parts/packs/sakura/head/front_sweet.png' },
+  { id: 'sakuraShy', label: '樱粉害羞', thumb: '/assets/avatar-parts/packs/sakura/head/front_shy.png' },
 ];
 
 const OUTFIT_OPTIONS = [
@@ -82,6 +94,7 @@ const OUTFIT_OPTIONS = [
   { id: 'explorer', label: '探险家套装', thumb: '/assets/avatar-parts/packs/explorer/body/front_idle_0.png' },
   { id: 'punk', label: '朋克机车服', thumb: '/assets/avatar-parts/packs/punk/body/front_idle_0.png' },
   { id: 'wuxia', label: '古风侠客装', thumb: '/assets/avatar-parts/packs/wuxia/body/front_idle_0.png' },
+  { id: 'sakura', label: '绯红盘扣裙', thumb: '/assets/avatar-parts/packs/sakura/body/front_idle_0.png' },
 ];
 
 const CUSTOM_LAYER_SLOTS: Array<{ key: keyof CustomAvatarLayers; label: string }> = [
@@ -402,7 +415,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
             {/* Quick 1-Click Theme Packs */}
             <div className="mb-3.5">
               <span className="block text-xs font-medium text-zinc-700 mb-1.5">一键换主题套装</span>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                 {THEME_PRESETS.map((preset) => {
                   const isActive =
                     !avatar.customLayers &&
@@ -427,10 +440,10 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
               </div>
             </div>
 
-            {/* Hair & Hat Style (6 Unified Packs) */}
+            {/* Hair & Hat Style (7 Unified Packs) */}
             <div className="mb-3.5">
               <span className="block text-xs font-medium text-zinc-700 mb-1.5">发型与帽子</span>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+              <div className="grid grid-cols-3 sm:grid-cols-7 gap-1.5">
                 {HAIR_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
@@ -522,7 +535,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                 {OUTFIT_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
