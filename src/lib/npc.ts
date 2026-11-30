@@ -271,8 +271,41 @@ function buildTimeline(script: Segment[]): { timeline: TimelineEntry[]; totalMs:
   return { timeline, totalMs };
 }
 
+const FOREST_CINEMA_WP = {
+  stageL: { x: 460, y: 1030 },
+  stageC: { x: 800, y: 1020 },
+  stageR: { x: 1140, y: 1030 },
+  behindRight: { x: 1135, y: 1215 },
+  behindCenter: { x: 800, y: 1210 },
+  behindTable: { x: 800, y: 1395 },
+  behindLeft: { x: 465, y: 1215 },
+} as const;
+
+const FOREST_CINEMA_SCRIPT: Segment[] = [
+  { kind: 'arc', anim: 'stroll', from: FOREST_CINEMA_WP.stageC, to: FOREST_CINEMA_WP.stageR, bend: -18, durationMs: 4200 },
+  { kind: 'pause', anim: 'look', at: FOREST_CINEMA_WP.stageR, facing: -1, durationMs: 2800 },
+
+  { kind: 'arc', anim: 'hop', from: FOREST_CINEMA_WP.stageR, to: FOREST_CINEMA_WP.behindRight, bend: 16, durationMs: 3200 },
+  { kind: 'pause', anim: 'happy', at: FOREST_CINEMA_WP.behindRight, facing: -1, durationMs: 2200 },
+
+  { kind: 'arc', anim: 'tiptoe', from: FOREST_CINEMA_WP.behindRight, to: FOREST_CINEMA_WP.behindCenter, bend: -14, durationMs: 3600 },
+  { kind: 'arc', anim: 'stroll', from: FOREST_CINEMA_WP.behindCenter, to: FOREST_CINEMA_WP.behindTable, bend: 18, durationMs: 2600 },
+  { kind: 'pause', anim: 'look', at: FOREST_CINEMA_WP.behindTable, facing: 1, durationMs: 3200 },
+
+  { kind: 'arc', anim: 'stroll', from: FOREST_CINEMA_WP.behindTable, to: FOREST_CINEMA_WP.behindCenter, bend: -18, durationMs: 2600 },
+  { kind: 'arc', anim: 'tiptoe', from: FOREST_CINEMA_WP.behindCenter, to: FOREST_CINEMA_WP.behindLeft, bend: -14, durationMs: 3600 },
+  { kind: 'pause', anim: 'idle', at: FOREST_CINEMA_WP.behindLeft, facing: 1, durationMs: 2400 },
+
+  { kind: 'arc', anim: 'hop', from: FOREST_CINEMA_WP.behindLeft, to: FOREST_CINEMA_WP.stageL, bend: -16, durationMs: 3000 },
+  { kind: 'pause', anim: 'stretch', at: FOREST_CINEMA_WP.stageL, facing: 1, durationMs: 2800 },
+
+  { kind: 'wave', anim: 'crawl', from: FOREST_CINEMA_WP.stageL, to: FOREST_CINEMA_WP.stageC, amp: 14, waves: 1.5, durationMs: 4200 },
+  { kind: 'pause', anim: 'idle', at: FOREST_CINEMA_WP.stageC, facing: -1, durationMs: 2200 },
+];
+
 const DEFAULT_PATROL = buildTimeline(SCRIPT);
 const MOONLIGHT_PATROL = buildTimeline(MOONLIGHT_SCRIPT);
+const FOREST_CINEMA_PATROL = buildTimeline(FOREST_CINEMA_SCRIPT);
 
 /** 平滑缓动：起止不突兀，中段保持均匀巡航感 */
 function easeInOutSoft(u: number): number {
@@ -337,7 +370,12 @@ function naturalBlinkAt(tMs: number): number {
 }
 
 export function npcPoseAt(elapsedMs: number, mapId?: string): NpcPose {
-  const patrol = mapId === 'sunset-rooftop' ? MOONLIGHT_PATROL : DEFAULT_PATROL;
+  const patrol =
+    mapId === 'sunset-rooftop'
+      ? MOONLIGHT_PATROL
+      : mapId === 'forest-cinema'
+        ? FOREST_CINEMA_PATROL
+        : DEFAULT_PATROL;
   const t = Math.max(0, elapsedMs);
   const phase = t % patrol.totalMs;
 

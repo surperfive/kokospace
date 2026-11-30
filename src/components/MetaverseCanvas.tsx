@@ -15,7 +15,11 @@ import {
 } from '../types/metaverse';
 import { drawChibiAvatar } from '../lib/avatarRenderer';
 import { bubbleVisual } from '../lib/chatBubble';
-import { buildDepthRenderOrder, type DepthActor } from '../lib/depthOcclusion';
+import {
+  buildDepthRenderOrder,
+  isPointBlockedByObstacles,
+  type DepthActor,
+} from '../lib/depthOcclusion';
 import {
   CARRY,
   NPC_CARRY_TARGET,
@@ -430,15 +434,23 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
     if (lp.isSitting) {
       lp.isSitting = false;
       lp.seatId = null;
+      const theme = latestPropsRef.current.mapTheme;
+      let standY = lp.y + 18;
+      for (let dy = 18; dy <= 114; dy += 12) {
+        if (!isPointBlockedByObstacles(lp.x, lp.y + dy, theme)) {
+          standY = lp.y + dy;
+          break;
+        }
+      }
       latestPropsRef.current.onMoveLocalPlayer({
         x: lp.x,
-        y: lp.y + 18,
+        y: standY,
         dir: 'down',
         isMoving: false,
         isSitting: false,
         seatId: null,
       });
-      lp.y += 18;
+      lp.y = standY;
       return;
     }
     const seat = findNearestSeat(lp.x, lp.y, latestPropsRef.current.furniture);
@@ -493,22 +505,8 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
     let lastCommittedCamY = camY;
     let wasMoving = false;
 
-    const isBlocked = (nx: number, ny: number, theme: MapThemeDefinition) => {
-      if (nx < 85 || nx > theme.worldWidth - 85 || ny < 120 || ny > theme.worldHeight - 85) {
-        return true;
-      }
-      for (const obs of theme.obstacles) {
-        if (
-          nx > obs.x - 16 &&
-          nx < obs.x + obs.width + 16 &&
-          ny > obs.y - 12 &&
-          ny < obs.y + obs.height + 18
-        ) {
-          return true;
-        }
-      }
-      return false;
-    };
+    const isBlocked = (nx: number, ny: number, theme: MapThemeDefinition) =>
+      isPointBlockedByObstacles(nx, ny, theme);
 
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - lastTs) / 1000);
@@ -1328,11 +1326,12 @@ function carryLabel(hint: CarryHint, showKey: boolean): string {
 
 function findNearestSeat(x: number, y: number, furniture: FurnitureItem[]): FurnitureItem | null {
   let best: FurnitureItem | null = null;
-  let bestDist = 54;
+  let bestDist = Infinity;
   for (const item of furniture) {
     if (!item.sittable) continue;
+    const reach = item.builtInOnMap ? 105 : 54;
     const d = Math.hypot(item.x - x, item.y - y);
-    if (d < bestDist) {
+    if (d < reach && d < bestDist) {
       bestDist = d;
       best = item;
     }

@@ -1,4 +1,4 @@
-export type MapId = 'sunset-rooftop' | 'gallery-theater' | 'forest-cabin' | string;
+export type MapId = 'sunset-rooftop' | 'forest-cinema' | 'gallery-theater' | 'forest-cabin' | string;
 
 export type HairStyle =
   | 'bob'

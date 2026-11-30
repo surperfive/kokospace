@@ -163,3 +163,35 @@ export function buildDepthRenderOrder(
 
   return result;
 }
+
+export interface CollisionMapLike {
+  worldWidth: number;
+  worldHeight: number;
+  obstacles: Array<{ x: number; y: number; width: number; height: number }>;
+}
+
+/**
+ * 纯函数：判断世界坐标 (nx, ny) 是否触发地图边界或家具/摆件底座碰撞。
+ * 供 MetaverseCanvas 实时移动与单元测试共用，确保 2.5D 遮挡基线与碰撞底座严格对齐。
+ */
+export function isPointBlockedByObstacles(
+  nx: number,
+  ny: number,
+  theme: CollisionMapLike
+): boolean {
+  if (nx < 85 || nx > theme.worldWidth - 85 || ny < 120 || ny > theme.worldHeight - 85) {
+    return true;
+  }
+  for (const obs of theme.obstacles) {
+    if (
+      nx > obs.x - 16 &&
+      nx < obs.x + obs.width + 16 &&
+      ny > obs.y - 12 &&
+      ny < obs.y + obs.height + 18
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+

@@ -139,6 +139,24 @@ export function getMapBounds(mapId?: string): MapBounds {
       anchorMaxY: 2121,
     };
   }
+  if (mapId === 'forest-cinema') {
+    return {
+      worldWidth: 1600,
+      worldHeight: 2254,
+      minX: 85,
+      maxX: 1515,
+      minY: 956,
+      maxY: 2168,
+      spawnPoint: { x: 800, y: 1135 },
+      defaultScreenAnchor: { x: 801, y: 922 },
+      screenMinX: 440,
+      screenMaxX: 1160,
+      screenMinY: 960,
+      screenMaxY: 2168,
+      anchorMinY: 740,
+      anchorMaxY: 2124,
+    };
+  }
   return {
     worldWidth: 1600,
     worldHeight: 1050,
@@ -260,6 +278,16 @@ export const DEFAULT_MAP_FURNITURE: Record<string, RoomFurnitureItem[]> = {
     { id: 'm6', type: 'beanbag_cream', x: 596, y: 1500, sittable: true, builtInOnMap: true, label: '前排圆蒲团' },
     { id: 'm7', type: 'beanbag_cream', x: 1028, y: 1500, sittable: true, builtInOnMap: true, label: '前排圆蒲团' },
     { id: 'm8', type: 'beanbag_cream', x: 1176, y: 1396, sittable: true, builtInOnMap: true, label: '前排圆蒲团' },
+  ],
+  'forest-cinema': [
+    { id: 'f1', type: 'sofa_coral', x: 355, y: 1378, sittable: true, builtInOnMap: true, label: '左侧原木沙发' },
+    { id: 'f2', type: 'sofa_coral', x: 492, y: 1345, sittable: true, builtInOnMap: true, label: '左侧原木沙发' },
+    { id: 'f3', type: 'sofa_coral', x: 1110, y: 1345, sittable: true, builtInOnMap: true, label: '右侧原木沙发' },
+    { id: 'f4', type: 'sofa_coral', x: 1248, y: 1378, sittable: true, builtInOnMap: true, label: '右侧原木沙发' },
+    { id: 'f5', type: 'beanbag_cream', x: 446, y: 1575, sittable: true, builtInOnMap: true, label: '松林圆蒲团' },
+    { id: 'f6', type: 'beanbag_cream', x: 610, y: 1676, sittable: true, builtInOnMap: true, label: '松林圆蒲团' },
+    { id: 'f7', type: 'beanbag_cream', x: 1030, y: 1676, sittable: true, builtInOnMap: true, label: '松林圆蒲团' },
+    { id: 'f8', type: 'beanbag_cream', x: 1182, y: 1575, sittable: true, builtInOnMap: true, label: '松林圆蒲团' },
   ],
   'gallery-theater': [
     { id: 'g1', type: 'rug_geo', x: 800, y: 630 },
@@ -886,14 +914,16 @@ export class RoomCore {
         if (nextMapId !== this.mapId) {
           this.screenAnchor = null;
           const nextBounds = getMapBounds(nextMapId);
+          const SPAWN_OFFSETS = [0, 44, -44, 88, -88, 132];
+          let idx = 0;
           for (const p of this.players.values()) {
             if (p.carryTarget === SCREEN_CARRY_TARGET) p.carryTarget = null;
-            if (p.y < nextBounds.minY || p.y > nextBounds.maxY) {
-              p.x = nextBounds.spawnPoint.x;
-              p.y = nextBounds.spawnPoint.y;
-              p.isSitting = false;
-              p.seatId = null;
-            }
+            const offset = SPAWN_OFFSETS[idx % SPAWN_OFFSETS.length];
+            idx += 1;
+            p.x = Math.max(nextBounds.minX, Math.min(nextBounds.maxX, nextBounds.spawnPoint.x + offset));
+            p.y = nextBounds.spawnPoint.y;
+            p.isSitting = false;
+            p.seatId = null;
           }
         }
         this.mapId = nextMapId;
