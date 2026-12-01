@@ -206,6 +206,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const actorCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [viewport, setViewport] = useState(() => ({
     width: Math.min(window.innerWidth, 432),
     height: window.innerHeight,
@@ -976,6 +977,40 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
             ctx.restore();
           }
 
+          // 关闭底层地图画布变换；所有人物、NPC 与 2.5D 前景摆件绘制在显示屏上方的透明前景层，确保人物可以自然盖住视频画面
+          ctx.restore();
+
+          const actorCanvas = actorCanvasRef.current;
+          let actorCtx: CanvasRenderingContext2D | null = null;
+          if (actorCanvas) {
+            const acw = actorCanvas.clientWidth || cw;
+            const ach = actorCanvas.clientHeight || ch;
+            const targetW = Math.floor(acw * dpr);
+            const targetH = Math.floor(ach * dpr);
+            if (actorCanvas.width !== targetW || actorCanvas.height !== targetH) {
+              actorCanvas.width = targetW;
+              actorCanvas.height = targetH;
+            }
+            actorCtx = actorCanvas.getContext('2d');
+            if (actorCtx) {
+              actorCtx.setTransform(1, 0, 0, 1, 0, 0);
+              actorCtx.clearRect(0, 0, actorCanvas.width, actorCanvas.height);
+              actorCtx.save();
+              actorCtx.scale(dpr, dpr);
+              actorCtx.translate(acw / 2, ach / 2);
+              actorCtx.scale(currentZoom, currentZoom);
+              actorCtx.translate(-camX, -camY);
+            }
+          }
+          const fgCtx = actorCtx ?? ctx;
+          if (!actorCtx) {
+            ctx.save();
+            ctx.scale(dpr, dpr);
+            ctx.translate(cw / 2, ch / 2);
+            ctx.scale(currentZoom, currentZoom);
+            ctx.translate(-camX, -camY);
+          }
+
           // Y-Sort all players (override local player with high-frequency ref)
           // 远端玩家的位置插值已经在每帧开头做完了，这里直接用结果
           const hasMeInList = Boolean(meId && currentPlayers.some((p) => p.id === meId));
@@ -1029,7 +1064,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
             const bubbleView = bubble ? bubbleVisual(bubble.text, bubble.expiresAt, nowMs) : null;
             const px = atX ?? p.x;
             const py = atY ?? p.y;
-            drawChibiAvatar(ctx, {
+            drawChibiAvatar(fgCtx, {
               avatar: p.avatar,
               x: px,
               y: py,
@@ -1158,12 +1193,12 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
               ) {
                 continue;
               }
-              ctx.drawImage(propImg, prop.x, prop.y, prop.width, prop.height);
+              fgCtx.drawImage(propImg, prop.x, prop.y, prop.width, prop.height);
               continue;
             }
 
             if (entry.id === '__npc__') {
-              drawNpc(ctx, groundNpcPose, npcElapsedMs, { scale: npcScale });
+              drawNpc(fgCtx, groundNpcPose, npcElapsedMs, { scale: npcScale });
               continue;
             }
 
@@ -1185,7 +1220,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
                 blink: baseNpcPose.blink,
                 dust: 0,
               };
-              drawNpc(ctx, liftedPose, npcElapsedMs, {
+              drawNpc(fgCtx, liftedPose, npcElapsedMs, {
                 scale: 0.86 * npcScale,
                 hideShadow: true,
                 lifted: true,
@@ -1206,7 +1241,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
             drawPlayer(orphan);
           }
 
-          ctx.restore();
+          fgCtx.restore();
         }
       }
 
@@ -1378,6 +1413,14 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         skipStepSec={skipStepSec}
         autoSkipOutroSec={autoSkipOutroSec}
         activeWidgets={activeWidgets}
+      />
+
+      {/* 透明前景画布（z-15，位于巨幕视频 z-12 上方、浮动表情 z-20 与 HUD z-30 下方）：人物、NPC 与 2.5D 遮挡摆件均在此绘制，可自然盖住视频 */}
+      <canvas
+        ref={actorCanvasRef}
+        data-testid="actor-overlay-canvas"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[15] w-full h-full block"
       />
 
       {/*
