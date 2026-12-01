@@ -968,7 +968,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   );
 
   /** 小窗尺寸：按视口推，竖屏手机上也不会盖住半个屏幕 */
-  const miniWidth = Math.round(Math.min(viewport.width * 0.62, 320));
+  const miniWidth = Math.round(Math.min(viewport.width * 0.62, 300));
   const miniHeight = Math.round(miniWidth * (9 / 16)) + 34;
 
   /** 拖/转屏之后把窗口拉回视口内；上边界留出顶部导航（56px），否则会被压在导航栏下面 */
@@ -976,8 +976,8 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     const w = miniBoxRef.current?.offsetWidth ?? miniWidth;
     const h = miniBoxRef.current?.offsetHeight ?? miniHeight;
     return {
-      x: Math.max(6, Math.min(Math.max(6, viewport.width - w - 6), x)),
-      y: Math.max(62, Math.min(Math.max(62, viewport.height - h - 6), y)),
+      x: Math.max(8, Math.min(Math.max(8, viewport.width - w - 8), x)),
+      y: Math.max(66, Math.min(Math.max(66, viewport.height - h - 86), y)),
     };
   };
 
@@ -988,19 +988,20 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMini, viewport.width, viewport.height]);
 
-  // 拖动用 Pointer Events：鼠标和手指走同一套，不用分别写 touch/mouse
+  // 拖动用 Pointer Events：鼠标和手指走同一套，坐标相对舞台容器计算（兼容居中竖屏画幅）
   const handleMiniPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isMini) return;
     // 顶栏上的按钮不参与拖动
     if ((e.target as HTMLElement).closest('button')) return;
     const box = miniBoxRef.current?.getBoundingClientRect();
+    const parentBox = (miniBoxRef.current?.offsetParent as HTMLElement | null)?.getBoundingClientRect();
     if (!box) return;
     miniDragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      originX: box.left,
-      originY: box.top,
+      originX: box.left - (parentBox?.left ?? 0),
+      originY: box.top - (parentBox?.top ?? 0),
     };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
@@ -1024,18 +1025,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     ? { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 1 }
     : isMini
     ? {
-        position: 'fixed',
+        position: 'absolute',
         left: miniPos ? `${miniPos.x}px` : undefined,
-        top: miniPos ? `${miniPos.y}px` : undefined,
         right: miniPos ? undefined : '10px',
-        bottom: miniPos ? undefined : '92px',
+        top: miniPos ? `${miniPos.y}px` : '68px',
         width: `${miniWidth}px`,
         height: `${miniHeight}px`,
         zIndex: 25,
       }
     : isTheaterFocused
     ? {
-        position: 'fixed',
+        position: 'absolute',
         left: '50%',
         top: '50%',
         transform: 'translate(-50%, -50%)',
@@ -1144,12 +1144,15 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
 
   /** 嵌入房间背景镂空拱窗模式：画面铺满窗口，拱门/吊灯/音箱前景图盖在边缘之上，控制条内缩在无遮挡区域 */
   const isEmbedded = Boolean(frameOverlay) && !isTheaterFocused && !isMini && !pipMode;
+  /** 按实际渲染宽度（而非浏览器窗口宽度）决定顶栏是否精简，避免桌面端居中竖屏画幅里标题被挤扁 */
+  const renderedWidth = isTheaterFocused ? focusWidth : isMini ? miniWidth : screenW;
+  const isCompactHeader = isMini || renderedWidth < 520;
 
   return (
     <>
       {isTheaterFocused && (
         <div
-          className="fixed inset-0 z-40 bg-zinc-950/65 backdrop-blur-sm transition-opacity"
+          className="absolute inset-0 z-40 bg-[#1B2B54]/72 transition-opacity"
           onClick={onToggleTheaterFocus}
         />
       )}
@@ -1163,9 +1166,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           pipMode || isEmbedded
             ? 'rounded-none border-0 shadow-none'
             : isMini
-            ? 'rounded-xl border-2 border-zinc-900 shadow-xl'
+            ? 'rounded-2xl border-[3px] border-white shadow-[0_0_0_1.5px_rgba(167,189,244,0.85),0_5px_0_#B5C6F1,0_14px_28px_rgba(44,74,158,0.35)]'
             : 'rounded-2xl border-4 border-zinc-900 shadow-2xl transition-[box-shadow] duration-200'
-        } ${isTheaterFocused ? 'ring-4 ring-white/20' : ''}`}
+        } ${isTheaterFocused ? 'ring-4 ring-white/30' : ''}`}
       >
         {/* Top Screen Header Strip（小窗模式下整条就是拖动把手；嵌入拱窗时悬浮在吊灯之间的安全区域） */}
         <div
@@ -1186,13 +1189,15 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           }
           className={
             isEmbedded
-              ? 'absolute z-30 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-zinc-950/82 hover:bg-zinc-950/92 text-white text-xs border border-white/15 shadow-lg transition-colors'
-              : `flex items-center justify-between gap-2 bg-zinc-900/95 text-white text-xs shrink-0 border-b border-white/10 ${
-                  isMini ? 'px-2 py-1' : 'px-3 py-1.5'
+              ? `absolute z-30 flex items-center justify-between gap-1.5 rounded-full bg-[#16254A]/88 hover:bg-[#16254A]/95 text-white text-[11px] border border-white/45 shadow-lg transition-colors ${
+                  isCompactHeader ? 'px-2 py-0.5' : 'px-2.5 py-1'
+                }`
+              : `flex items-center justify-between gap-2 bg-[#17264B]/95 text-white text-xs shrink-0 border-b border-white/15 ${
+                  isMini ? 'px-2.5 py-1.5' : 'px-3 py-1.5'
                 }`
           }
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             <Radio className="w-3.5 h-3.5 shrink-0" style={{ color: accentColor }} />
             <span className="font-medium truncate" title={item.title}>
               {item.title}
@@ -1203,24 +1208,25 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 LIVE
               </span>
             )}
-            {!isMini && <span className="text-zinc-400 hidden sm:inline">·</span>}
-            {!isMini && (
-              <span className="text-zinc-400 truncate hidden sm:inline">
+            {!isCompactHeader && <span className="text-zinc-400">·</span>}
+            {!isCompactHeader && (
+              <span className="text-zinc-400 truncate">
                 控片: {videoState.controllerName || item.addedBy}
               </span>
             )}
-            {!canControlProgress && !isMini && (
+            {!canControlProgress && !isCompactHeader && (
               <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] text-zinc-300 shrink-0">
                 只看
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             {!isMini &&
+              renderedWidth >= 600 &&
               activeWidgets.map((w) => (
                 <span
                   key={w.id}
-                  className="px-2 py-0.5 rounded bg-white/10 text-[11px] font-mono tabular-nums text-amber-300 hidden md:inline"
+                  className="px-2 py-0.5 rounded bg-white/10 text-[11px] font-mono tabular-nums text-amber-300"
                 >
                   {w.renderBadgeText()}
                 </span>
@@ -1229,22 +1235,28 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenQueue}
-                className="px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                className={`${
+                  isCompactHeader ? 'p-1.5' : 'px-2.5 py-1'
+                } rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer`}
                 title="打开点播片单"
+                aria-label="打开点播片单"
               >
                 <ListVideo className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">点播单</span>
+                {!isCompactHeader && <span>点播单</span>}
               </button>
             )}
             {canSkip && (hasNext || !videoState.isPlaceholder) && (
               <button
                 type="button"
                 onClick={() => onSkipNext?.()}
-                className="px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-white text-[11px] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                className={`${
+                  isCompactHeader ? 'p-1.5' : 'px-2.5 py-1'
+                } rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer`}
                 title={hasNext ? '跳过当前，播放下一部' : '跳过当前点播视频'}
+                aria-label="跳过当前影片"
               >
                 <SkipForward className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">跳过</span>
+                {!isCompactHeader && <span>跳过</span>}
               </button>
             )}
             {isMini ? (
@@ -1253,8 +1265,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onTogglePip?.()}
-                    className="p-1.5 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                    className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                     title="弹出独立悬浮窗（切到别的应用也能看）"
+                    aria-label="弹出独立悬浮窗"
                   >
                     <PictureInPicture2 className="w-3.5 h-3.5" />
                   </button>
@@ -1263,8 +1276,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                   <button
                     type="button"
                     onClick={onToggleTheaterFocus}
-                    className="p-1.5 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                    className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                     title="放大为影院视图"
+                    aria-label="放大为影院视图"
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
                   </button>
@@ -1272,8 +1286,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleMini?.()}
-                  className="p-1.5 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                  className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                   title={pipMode ? '关闭小窗' : '收起小窗，回到房间里的巨幕'}
+                  aria-label="关闭小窗"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1282,8 +1297,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               <button
                 type="button"
                 onClick={onToggleTheaterFocus}
-                className="p-1 rounded-md bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
                 title={isTheaterFocused ? '返回 2D 空间视图' : '影院放大聚焦'}
+                aria-label={isTheaterFocused ? '返回 2D 空间视图' : '影院放大聚焦'}
               >
                 {isTheaterFocused ? (
                   <Minimize2 className="w-3.5 h-3.5" />
@@ -1449,12 +1465,12 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             <button
               type="button"
               onClick={handleUnmuteClick}
-              className={`absolute z-30 flex items-center gap-1.5 rounded-full bg-black/75 px-3 py-1.5 text-[11px] font-medium text-white ring-1 ring-white/20 backdrop-blur transition-colors hover:bg-black/90 cursor-pointer ${
+              className={`absolute z-30 flex items-center gap-1.5 rounded-full bg-[#16254A]/88 px-3.5 py-1.5 text-[11px] font-bold text-white border-2 border-white/60 shadow-lg transition-colors hover:bg-[#1E3368] cursor-pointer ${
                 isEmbedded ? 'bottom-12 left-[11%]' : 'bottom-3 left-3'
               }`}
               title="浏览器默认拦截带声音的自动播放，点一下即可开启声音"
             >
-              <VolumeX className="w-3.5 h-3.5 shrink-0" />
+              <VolumeX className="w-3.5 h-3.5 shrink-0 text-[#5EC4FF]" />
               已静音自动播放 · 点这里开声音
             </button>
           )}
@@ -1462,8 +1478,8 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           {/* Buffering Spinner (non-blocking) */}
           {isBuffering && !mediaError && videoState.isPlaying && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
-              <div className="px-3 py-1.5 rounded-full bg-zinc-900/85 text-white text-xs flex items-center gap-1.5 shadow-lg">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FF5A36]" />
+              <div className="px-3.5 py-1.5 rounded-full bg-[#16254A]/90 border border-white/35 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#42B8FF]" />
                 <span>缓冲中…</span>
               </div>
             </div>
@@ -1471,17 +1487,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
 
           {/* Broken-link / Error Recovery Overlay（小窗里只留一行 + 图标按钮，塞不下文案） */}
           {mediaError && isMini && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-zinc-950/92 text-white text-center px-2">
-              <AlertTriangle className="w-4 h-4 text-amber-400" />
-              <div className="text-[10px] font-medium">无法播放当前影片</div>
-              <div className="flex items-center gap-1">
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-1 bg-[#142244]/94 text-white text-center px-2">
+              <AlertTriangle className="w-4 h-4 text-[#FFCA3A]" />
+              <div className="text-[10px] font-semibold">无法播放当前影片</div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => {
                     setMediaError(null);
                     setRetryNonce((n) => n + 1);
                   }}
-                  className="px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] flex items-center gap-1 cursor-pointer"
+                  className="px-2 py-0.5 rounded-full bg-white/18 hover:bg-white/28 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
                   title="重试加载"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -1490,7 +1506,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => onSkipNext?.()}
-                  className="px-1.5 py-0.5 rounded bg-[#FF5A36] text-white text-[10px] flex items-center gap-1 cursor-pointer"
+                  className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                   title="跳过此片"
                 >
                   <SkipForward className="w-3 h-3" />
@@ -1501,11 +1517,11 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           )}
 
           {mediaError && !isMini && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-4 bg-zinc-950/90 text-white text-center">
-              <AlertTriangle className="w-7 h-7 text-amber-400" />
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-4 bg-[#142244]/92 text-white text-center">
+              <AlertTriangle className="w-7 h-7 text-[#FFCA3A]" />
               <div className="space-y-1 max-w-xs">
-                <div className="text-xs font-semibold">无法播放当前影片</div>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">{mediaError}</p>
+                <div className="text-xs font-bold">无法播放当前影片</div>
+                <p className="text-[11px] text-[#B8CCFA] leading-relaxed">{mediaError}</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -1514,7 +1530,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                     setMediaError(null);
                     setRetryNonce((n) => n + 1);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>重试加载</span>
@@ -1523,7 +1539,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                   <button
                     type="button"
                     onClick={onSkipNext}
-                    className="px-3 py-1.5 rounded-lg bg-[#FF5A36] hover:bg-[#E84B28] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    className="candy-btn-start px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <SkipForward className="w-3.5 h-3.5" />
                     <span>跳过此片</span>
@@ -1586,10 +1602,10 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setMiniPanel((p) => (p === 'queue' ? null : 'queue'))}
-                  className={`w-7 h-7 rounded-md flex items-center justify-center backdrop-blur-md ring-1 ring-white/20 cursor-pointer transition-colors ${
+                  className={`w-7 h-7 rounded-full flex items-center justify-center border border-white/50 cursor-pointer transition-colors ${
                     miniPanel === 'queue'
-                      ? 'bg-[#FF5A36] text-white'
-                      : 'bg-black/25 hover:bg-black/50 active:bg-black/60 text-white/90'
+                      ? 'bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white'
+                      : 'bg-[#16254A]/65 hover:bg-[#16254A]/90 text-white/95'
                   }`}
                   title="点播：在这里贴链接直接入队"
                   aria-label="点播"
@@ -1599,17 +1615,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setMiniPanel((p) => (p === 'chat' ? null : 'chat'))}
-                  className={`relative w-7 h-7 rounded-md flex items-center justify-center backdrop-blur-md ring-1 ring-white/20 cursor-pointer transition-colors ${
+                  className={`relative w-7 h-7 rounded-full flex items-center justify-center border border-white/50 cursor-pointer transition-colors ${
                     miniPanel === 'chat'
-                      ? 'bg-[#FF5A36] text-white'
-                      : 'bg-black/25 hover:bg-black/50 active:bg-black/60 text-white/90'
+                      ? 'bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white'
+                      : 'bg-[#16254A]/65 hover:bg-[#16254A]/90 text-white/95'
                   }`}
                   title="聊天：看消息、直接发言"
                   aria-label="聊天"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   {miniPanel !== 'chat' && miniMessages.length > miniSeenChat && (
-                    <span className="absolute -top-1 -right-1 min-w-[12px] h-3 px-[3px] rounded-full bg-[#FF5A36] text-white text-[9px] font-bold leading-3 text-center">
+                    <span className="absolute -top-1 -right-1 min-w-[13px] h-3.5 px-[3px] rounded-full bg-[#F97A42] border border-white text-white text-[9px] font-bold leading-3 text-center">
                       {Math.min(9, miniMessages.length - miniSeenChat)}
                     </span>
                   )}
@@ -1618,13 +1634,13 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
 
               {/* 窗内聊天面板（右侧一条，左侧画面继续可见） */}
               {miniPanel === 'chat' && (
-                <div className="absolute right-0 top-0 bottom-0 z-40 w-[62%] max-w-[300px] min-w-[168px] flex flex-col bg-zinc-950/93 backdrop-blur-sm text-white border-l border-white/15 shadow-[-10px_0_18px_rgba(0,0,0,0.35)]">
-                  <div className="flex items-center justify-between px-2 py-1 border-b border-white/10 shrink-0">
-                    <span className="text-[11px] font-medium">聊天</span>
+                <div className="absolute right-0 top-0 bottom-0 z-40 w-[62%] max-w-[300px] min-w-[168px] flex flex-col bg-[#152448]/95 text-white border-l border-white/20 shadow-[-10px_0_18px_rgba(0,0,0,0.35)]">
+                  <div className="flex items-center justify-between px-2 py-1 border-b border-white/15 shrink-0">
+                    <span className="text-[11px] font-bold">聊天</span>
                     <button
                       type="button"
                       onClick={() => setMiniPanel(null)}
-                      className="p-1 rounded hover:bg-white/15 cursor-pointer"
+                      className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
                       aria-label="收起聊天"
                     >
                       <X className="w-3 h-3" />
@@ -1635,12 +1651,12 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                     className="flex-1 overflow-y-auto px-2 py-1.5 space-y-1 text-[11px] leading-snug"
                   >
                     {miniMessages.length === 0 && (
-                      <div className="text-[10px] text-white/40">还没有人说话，说点什么吧</div>
+                      <div className="text-[10px] text-white/45">还没有人说话，说点什么吧</div>
                     )}
                     {miniMessages.map((m) => (
-                      <div key={m.id} className={m.isSystem ? 'text-white/45 text-[10px]' : ''}>
+                      <div key={m.id} className={m.isSystem ? 'text-white/50 text-[10px]' : ''}>
                         {!m.isSystem && (
-                          <span className="mr-1 font-medium" style={{ color: accentColor }}>
+                          <span className="mr-1 font-semibold" style={{ color: '#69C6FF' }}>
                             {m.playerName}
                           </span>
                         )}
@@ -1657,17 +1673,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                       setMiniChatDraft('');
                       setMiniSeenChat(miniMessages.length + 1);
                     }}
-                    className="flex items-center gap-1 p-1.5 border-t border-white/10 shrink-0"
+                    className="flex items-center gap-1 p-1.5 border-t border-white/15 shrink-0"
                   >
                     <input
                       value={miniChatDraft}
                       onChange={(e) => setMiniChatDraft(e.target.value)}
                       placeholder="说点什么…"
-                      className="flex-1 min-w-0 px-2 py-1 rounded-md bg-white/10 text-[11px] text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-[#FF5A36]/60"
+                      className="flex-1 min-w-0 px-2.5 py-1 rounded-full bg-white/12 text-[11px] text-white placeholder:text-white/45 focus:outline-none focus:ring-1 focus:ring-[#49B2FF]"
                     />
                     <button
                       type="submit"
-                      className="px-2 py-1 rounded-md bg-[#FF5A36] hover:bg-[#E84B28] text-[11px] font-semibold cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded-full bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-[11px] font-bold cursor-pointer shrink-0"
                     >
                       发送
                     </button>
@@ -1677,13 +1693,13 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
 
               {/* 窗内点播面板（同样只占右侧） */}
               {miniPanel === 'queue' && (
-                <div className="absolute right-0 top-0 bottom-0 z-40 w-[68%] max-w-[320px] min-w-[176px] flex flex-col bg-zinc-950/93 backdrop-blur-sm text-white border-l border-white/15 shadow-[-10px_0_18px_rgba(0,0,0,0.35)] px-2 py-1.5 gap-1.5">
+                <div className="absolute right-0 top-0 bottom-0 z-40 w-[68%] max-w-[320px] min-w-[176px] flex flex-col bg-[#152448]/95 text-white border-l border-white/20 shadow-[-10px_0_18px_rgba(0,0,0,0.35)] px-2 py-1.5 gap-1.5">
                   <div className="flex items-center justify-between shrink-0">
-                    <span className="text-[11px] font-medium">点播</span>
+                    <span className="text-[11px] font-bold">点播</span>
                     <button
                       type="button"
                       onClick={() => setMiniPanel(null)}
-                      className="p-1 rounded hover:bg-white/15 cursor-pointer"
+                      className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
                       aria-label="收起点播"
                     >
                       <X className="w-3 h-3" />
@@ -1722,31 +1738,31 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                       value={miniQueueDraft}
                       onChange={(e) => setMiniQueueDraft(e.target.value)}
                       placeholder="贴 B 站 / YouTube / 视频链接"
-                      className="flex-1 min-w-0 px-2 py-1 rounded-md bg-white/10 text-[11px] text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-[#FF5A36]/60"
+                      className="flex-1 min-w-0 px-2.5 py-1 rounded-full bg-white/12 text-[11px] text-white placeholder:text-white/45 focus:outline-none focus:ring-1 focus:ring-[#49B2FF]"
                     />
                     <button
                       type="submit"
                       disabled={miniEnqueuing}
-                      className="px-2 py-1 rounded-md bg-[#FF5A36] hover:bg-[#E84B28] disabled:opacity-50 text-[11px] font-semibold cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded-full bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] disabled:opacity-50 text-[11px] font-bold cursor-pointer shrink-0"
                     >
                       {miniEnqueuing ? '…' : '点播'}
                     </button>
                   </form>
-                  <div className="text-[10px] text-white/50 leading-snug min-h-[12px]">
+                  <div className="text-[10px] text-white/55 leading-snug min-h-[12px]">
                     {miniEnqueueMsg ?? '支持 B 站链接、YouTube、mp4 直链'}
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-1 text-[11px]">
                     {videoState.queue.map((q, i) => (
                       <div
                         key={q.id}
-                        className={`truncate ${q.id === videoState.currentItem.id ? 'text-[#FFAD8F]' : 'text-white/75'}`}
+                        className={`truncate ${q.id === videoState.currentItem.id ? 'text-[#6AE0BE] font-semibold' : 'text-white/80'}`}
                         title={q.title}
                       >
                         {i + 1}. {q.title}
                       </div>
                     ))}
                     {videoState.queue.length === 0 && (
-                      <div className="text-[10px] text-white/40">队列是空的</div>
+                      <div className="text-[10px] text-white/45">队列是空的</div>
                     )}
                   </div>
                 </div>
@@ -1757,9 +1773,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 {miniChat.map((m) => (
                   <div
                     key={m.id}
-                    className="animate-mini-chat max-w-full line-clamp-2 rounded-lg rounded-br-[3px] bg-black/70 px-2 py-1 text-[10px] leading-snug text-white shadow-lg backdrop-blur-sm"
+                    className="animate-mini-chat max-w-full line-clamp-2 rounded-xl rounded-br-[4px] bg-[#152448]/85 border border-white/20 px-2 py-1 text-[10px] leading-snug text-white shadow-lg"
                   >
-                    <span className="mr-1 font-medium" style={{ color: accentColor }}>
+                    <span className="mr-1 font-semibold" style={{ color: '#69C6FF' }}>
                       {m.name}
                     </span>
                     <span className="break-words">{m.text}</span>
@@ -1795,8 +1811,8 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             }
             className={
               isEmbedded
-                ? 'absolute z-30 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-950/85 hover:bg-zinc-950/95 text-white text-xs border border-white/15 shadow-lg transition-colors'
-                : 'flex items-center gap-2 px-3 py-1.5 bg-zinc-900/95 text-white text-xs shrink-0 border-t border-white/10'
+                ? 'absolute z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#16254A]/88 hover:bg-[#16254A]/95 text-white text-[11px] border border-white/45 shadow-lg transition-colors'
+                : 'flex items-center gap-2 px-3 py-1.5 bg-[#17264B]/95 text-white text-xs shrink-0 border-t border-white/15'
             }
           >
             <button
@@ -1891,7 +1907,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                     }, 200);
                   }}
                   disabled={!canControlProgress}
-                  className={`flex-1 min-w-[60px] h-1.5 accent-[#FF5A36] ${
+                  className={`flex-1 min-w-[60px] h-1.5 accent-[#2783FF] ${
                     canControlProgress ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
                   }`}
                 />
@@ -1942,7 +1958,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                       if (el) el.muted = false;
                     }
                   }}
-                  className="w-12 sm:w-16 h-1 accent-[#FF5A36] cursor-pointer hidden sm:block"
+                  className="w-12 sm:w-16 h-1 accent-[#2783FF] cursor-pointer hidden sm:block"
                   aria-label="影院音量"
                   title={`影院音量 ${Math.round((muted ? 0 : volume) * 100)}%`}
                 />
@@ -1965,8 +1981,8 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             }
             className={
               isEmbedded
-                ? 'absolute z-30 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-950/88 text-white text-xs border border-white/15 shadow-lg'
-                : 'flex items-center gap-2 px-3 py-1 bg-zinc-900/95 text-white text-xs shrink-0 border-t border-white/10'
+                ? 'absolute z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#16254A]/88 text-white text-xs border-2 border-white/45 shadow-lg'
+                : 'flex items-center gap-2 px-3 py-1 bg-[#17264B]/95 text-white text-xs shrink-0 border-t border-white/15'
             }
           >
             <span className="text-[10px] px-1 py-0.5 rounded bg-[#FB7299]/25 text-[#FB7299] font-bold shrink-0 leading-none">
@@ -2168,8 +2184,4 @@ function drawBuiltinVectorFilm(
   ctx.arc(10, 0, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.font = '500 12px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('星际漫游 · 矢量视觉短片', 20, 28);
 }

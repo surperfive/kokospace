@@ -35,19 +35,54 @@ import {
   isScreenEmbeddedInCutout,
 } from '../lib/screenLayout';
 import { CentralCinemaScreen } from './CentralCinemaScreen';
+import { computePortraitZoom, type ContextCarryHint } from '../lib/mobileHudLogic';
+import { playActionSfx } from '../lib/mobileGameSfx';
 
-/**
- * 各设备的默认缩放。
- * 嵌入背景拱窗的大地图在 PC 上用略广视角，保证顶部麦克风挂牌、吊灯、拱窗视频与舞台沙发同屏完整露出；
- * 手机保持舒适全屏视野。
- */
-function defaultZoomFor(viewportWidth: number, hasEmbeddedScreen = false): number {
-  if (hasEmbeddedScreen) {
-    if (viewportWidth < 768) return 0.48;
-    return Math.max(0.74, Math.min(0.92, viewportWidth / 1850));
-  }
-  if (viewportWidth < 768) return 0.62;
-  return Math.max(0.92, Math.min(1.12, viewportWidth / 1560));
+export interface MetaverseCanvasControl {
+  toggleSit: () => void;
+  toggleCarry: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  resetZoom: () => void;
+  walkTo: (x: number, y: number, seatId?: string | null) => void;
+}
+
+export interface MetaverseHudContext {
+  carryHint: ContextCarryHint;
+  nearbySeatLabel: string | null;
+  isSitting: boolean;
+  zoom: number;
+}
+
+function defaultZoomFor(
+  viewportWidth: number,
+  viewportHeight: number,
+  hasEmbeddedScreen = false
+): number {
+  return computePortraitZoom(viewportWidth, viewportHeight, hasEmbeddedScreen);
+}
+
+function clampCameraToTheme(
+  x: number,
+  y: number,
+  viewportW: number,
+  viewportH: number,
+  zoom: number,
+  theme: MapThemeDefinition
+): { x: number; y: number } {
+  if (!theme.mapSvg) return { x, y };
+  const safeZoom = Math.max(0.2, zoom);
+  const halfW = viewportW / (2 * safeZoom);
+  const halfH = viewportH / (2 * safeZoom);
+  const clampedY =
+    theme.worldHeight > halfH * 2
+      ? Math.max(halfH, Math.min(theme.worldHeight - halfH, y))
+      : theme.worldHeight / 2;
+  const clampedX =
+    theme.worldWidth > halfW * 2
+      ? Math.max(halfW, Math.min(theme.worldWidth - halfW, x))
+      : theme.worldWidth / 2;
+  return { x: clampedX, y: clampedY };
 }
 
 /** 靠近可搬运目标 / 正在搬运时的操作提示 */
@@ -118,6 +153,9 @@ interface MetaverseCanvasProps {
   skipStepSec?: number;
   autoSkipOutroSec?: number;
   onProximityUpdate?: (nearbyCount: number, inStageZone: boolean) => void;
+  canvasControlRef?: React.MutableRefObject<MetaverseCanvasControl | null>;
+  onHudContextChange?: (ctx: MetaverseHudContext) => void;
+  hideLegacyControls?: boolean;
 }
 
 export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
@@ -162,17 +200,32 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   skipStepSec = 30,
   autoSkipOutroSec = 0,
   onProximityUpdate,
+  canvasControlRef,
+  onHudContextChange,
+  hideLegacyControls = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const [zoom, setZoom] = useState(() =>
-    defaultZoomFor(window.innerWidth, Boolean(mapTheme.screenFrameOverlay))
-  );
-  const [camera, setCamera] = useState(() => ({
-    x: mapTheme.spawnPoint.x,
-    y: Math.max(360, mapTheme.spawnPoint.y - (mapTheme.screenFrameOverlay ? 370 : 260)),
+  const [viewport, setViewport] = useState(() => ({
+    width: Math.min(window.innerWidth, 432),
+    height: window.innerHeight,
   }));
+  const [zoom, setZoom] = useState(() =>
+    defaultZoomFor(Math.min(window.innerWidth, 432), window.innerHeight, Boolean(mapTheme.screenFrameOverlay))
+  );
+  const prevStagePortraitRef = useRef<boolean | null>(null);
+  const [camera, setCamera] = useState(() => {
+    const initialZoom = defaultZoomFor(viewport.width, viewport.height, Boolean(mapTheme.screenFrameOverlay));
+    const desiredY = Math.max(360, mapTheme.spawnPoint.y - (mapTheme.screenFrameOverlay ? 370 : 260));
+    return clampCameraToTheme(
+      mapTheme.spawnPoint.x,
+      desiredY,
+      viewport.width,
+      viewport.height,
+      initialZoom,
+      mapTheme
+    );
+  });
   const pendingCamSnapRef = useRef<{ x: number; y: number } | null>(null);
   const [nearbySeat, setNearbySeat] = useState<FurnitureItem | null>(null);
   const [carryHint, setCarryHint] = useState<CarryHint | null>(null);
@@ -257,7 +310,12 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   }, [mapTheme, screenLayout, screenCarrierId]);
 
   const keysRef = useRef<Set<string>>(new Set());
-  const clickTargetRef = useRef<{ x: number; y: number; createdAt: number } | null>(null);
+  const clickTargetRef = useRef<{
+    x: number;
+    y: number;
+    createdAt: number;
+    seatId?: string | null;
+  } | null>(null);
   // 远端玩家的渲染坐标（插值用）：服务端每 50ms 才来一次坐标，
   // 直接画会一跳一跳，这里每帧朝目标缓动，看起来才顺。
   const remotePosRef = useRef<Map<string, { x: number; y: number }>>(new Map());
@@ -328,15 +386,24 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         seatId: null,
       };
       clickTargetRef.current = null;
+      const nextZoom = defaultZoomFor(viewport.width, viewport.height, Boolean(mapTheme.screenFrameOverlay));
       const snapY = Math.max(
         360,
         mapTheme.spawnPoint.y - (mapTheme.screenFrameOverlay ? 370 : 260)
       );
-      pendingCamSnapRef.current = { x: mapTheme.spawnPoint.x, y: snapY };
-      setCamera({ x: mapTheme.spawnPoint.x, y: snapY });
-      setZoom(defaultZoomFor(viewport.width, Boolean(mapTheme.screenFrameOverlay)));
+      const clampedSnap = clampCameraToTheme(
+        mapTheme.spawnPoint.x,
+        snapY,
+        viewport.width,
+        viewport.height,
+        nextZoom,
+        mapTheme
+      );
+      pendingCamSnapRef.current = clampedSnap;
+      setCamera(clampedSnap);
+      setZoom(nextZoom);
     }
-  }, [mapTheme.id, mapTheme.spawnPoint.x, mapTheme.spawnPoint.y, mapTheme.screenFrameOverlay, viewport.width]);
+  }, [mapTheme, viewport.width, viewport.height]);
 
   useEffect(() => {
     const me = players.find((p) => p.id === localPlayerId);
@@ -348,18 +415,26 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         isSitting: me.isSitting,
         seatId: me.seatId || null,
       };
-      // 首帧就直接落到「能看见巨幕顶边与拱门」的位置，别先卡在 me.y-90 再慢慢飘上去
+      // 首帧就直接落到「能看见巨幕顶边与拱门」且贴合插画边界的位置，消除竖屏顶部留白
       const topMargin = mapTheme.screenFrameOverlay ? 142 : 72;
       const maxLift = mapTheme.screenFrameOverlay ? 375 : 340;
-      const safeCamY = Math.max(
+      const rawCamY = Math.max(
         360,
         Math.min(
           me.y - 110,
           Math.max(screenLayout.y + (topMargin - viewport.height / 2) / zoom, me.y - maxLift)
         )
       );
-      pendingCamSnapRef.current = { x: me.x, y: safeCamY };
-      setCamera({ x: me.x, y: safeCamY });
+      const safeCam = clampCameraToTheme(
+        me.x,
+        rawCamY,
+        viewport.width,
+        viewport.height,
+        zoom,
+        mapTheme
+      );
+      pendingCamSnapRef.current = safeCam;
+      setCamera(safeCam);
       initializedRef.current = true;
     }
   }, [players, localPlayerId]);
@@ -380,19 +455,43 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
     }
   }, [players, localPlayerId]);
 
-  // Viewport resize listener
+  // Viewport ResizeObserver: tracks actual stage container size (portrait phone frame or wide mode)
   useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
     const updateSize = () => {
-      if (!containerRef.current) return;
-      setViewport({
-        width: containerRef.current.clientWidth,
-        height: containerRef.current.clientHeight,
-      });
+      const nextW = el.clientWidth;
+      const nextH = el.clientHeight;
+      if (nextW <= 0 || nextH <= 0) return;
+      setViewport((prev) => (prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }));
+      const isPortrait = nextW <= 540;
+      let nextZoom = latestPropsRef.current.zoom;
+      if (prevStagePortraitRef.current === null || prevStagePortraitRef.current !== isPortrait) {
+        prevStagePortraitRef.current = isPortrait;
+        nextZoom = defaultZoomFor(nextW, nextH, Boolean(mapTheme.screenFrameOverlay));
+        setZoom(nextZoom);
+      }
+      const lp = localPosRef.current;
+      const snapped = clampCameraToTheme(
+        lp.x,
+        Math.max(360, lp.y - (mapTheme.screenFrameOverlay ? 370 : 180)),
+        nextW,
+        nextH,
+        nextZoom,
+        mapTheme
+      );
+      pendingCamSnapRef.current = snapped;
+      setCamera(snapped);
     };
     updateSize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateSize) : null;
+    ro?.observe(el);
     window.addEventListener('resize', updateSize);
-    return () => window.removeEventListener('resize', updateSize);
-  }, []);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
+  }, [mapTheme]);
 
   // Keyboard movement + 'E' to sit
   useEffect(() => {
@@ -532,8 +631,16 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       } = latestPropsRef.current;
 
       if (pendingCamSnapRef.current) {
-        camX = pendingCamSnapRef.current.x;
-        camY = pendingCamSnapRef.current.y;
+        const snapped = clampCameraToTheme(
+          pendingCamSnapRef.current.x,
+          pendingCamSnapRef.current.y,
+          viewportNow.width,
+          viewportNow.height,
+          currentZoom,
+          theme
+        );
+        camX = snapped.x;
+        camY = snapped.y;
         lastCommittedCamX = camX;
         lastCommittedCamY = camY;
         pendingCamSnapRef.current = null;
@@ -595,14 +702,34 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       }
 
       if (vx === 0 && vy === 0 && !carriedBy && clickTargetRef.current) {
-        const dx = clickTargetRef.current.x - lp.x;
-        const dy = clickTargetRef.current.y - lp.y;
+        const target = clickTargetRef.current;
+        const dx = target.x - lp.x;
+        const dy = target.y - lp.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > 8) {
+        if (dist > (target.seatId ? 28 : 8)) {
           vx = dx / dist;
           vy = dy / dist;
         } else {
+          const seatIdToSit = target.seatId;
           clickTargetRef.current = null;
+          if (seatIdToSit && !myCarry) {
+            const seat = items.find((f) => f.id === seatIdToSit && f.sittable);
+            if (seat) {
+              lp.x = seat.x;
+              lp.y = seat.y;
+              lp.isSitting = true;
+              lp.seatId = seat.id;
+              lp.dir = 'up';
+              emitMove({
+                x: seat.x,
+                y: seat.y,
+                dir: 'up',
+                isMoving: false,
+                isSitting: true,
+                seatId: seat.id,
+              });
+            }
+          }
         }
       }
 
@@ -659,7 +786,9 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       wasMoving = isMoving;
 
       // Smooth camera follow centered slightly above player so giant screen stays visible
-      const targetCamX = lp.x;
+      const halfStageW = viewportNow.width / (2 * currentZoom);
+      const halfStageH = viewportNow.height / (2 * currentZoom);
+      let targetCamX = lp.x;
       const desiredCamY = lp.y - 110;
       // 留出顶部轻浮动栏与拱门灯具高度的呼吸边距，保证巨幕与拱门完整露出不被遮挡
       const screenTopMargin = theme.screenFrameOverlay ? 142 : 72;
@@ -667,11 +796,35 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       const screenSafeCamY =
         screenRectNow.y + (screenTopMargin - viewportNow.height / 2) / currentZoom;
       // 巨幕被人扛走时不再拿它的顶边约束相机——那块屏跟着人跑，约束会把镜头拽走
-      const targetCamY = screenIsCarried
+      let targetCamY = screenIsCarried
         ? Math.max(360, lp.y - 110)
         : Math.max(360, Math.min(desiredCamY, Math.max(screenSafeCamY, lp.y - maxCameraLift)));
+
+      // 插画底图世界按视口边界夹紧相机，消除竖屏顶部和两侧留白，让房间画面满屏呈现
+      const clampedTarget = clampCameraToTheme(
+        targetCamX,
+        targetCamY,
+        viewportNow.width,
+        viewportNow.height,
+        currentZoom,
+        theme
+      );
+      targetCamX = clampedTarget.x;
+      targetCamY = clampedTarget.y;
+
       camX += (targetCamX - camX) * Math.min(1, dt * 6);
       camY += (targetCamY - camY) * Math.min(1, dt * 6);
+      // 同步钳制实时相机，避免缩放或视口切换瞬间露出顶部空白边界
+      const clampedNow = clampCameraToTheme(
+        camX,
+        camY,
+        viewportNow.width,
+        viewportNow.height,
+        currentZoom,
+        theme
+      );
+      camX = clampedNow.x;
+      camY = clampedNow.y;
       if (Math.abs(camX - lastCommittedCamX) > 0.25 || Math.abs(camY - lastCommittedCamY) > 0.25) {
         lastCommittedCamX = camX;
         lastCommittedCamY = camY;
@@ -1126,10 +1279,60 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    setZoom((z) => Math.max(0.52, Math.min(1.45, z - e.deltaY * 0.0007)));
+    setZoom((z) => Math.max(0.34, Math.min(1.45, z - e.deltaY * 0.0007)));
   };
 
   const localMe = players.find((p) => p.id === localPlayerId);
+
+  // Expose imperative actions + zoom controls to the Portrait Mobile Game HUD & Settings Sheet
+  useEffect(() => {
+    if (!canvasControlRef) return;
+    canvasControlRef.current = {
+      toggleSit: () => {
+        playActionSfx();
+        toggleSitNearest();
+      },
+      toggleCarry: () => {
+        playActionSfx();
+        toggleCarryNearest();
+      },
+      zoomIn: () => setZoom((z) => Math.min(1.45, Number((z + 0.1).toFixed(2)))),
+      zoomOut: () => setZoom((z) => Math.max(0.34, Number((z - 0.1).toFixed(2)))),
+      resetZoom: () =>
+        setZoom(defaultZoomFor(viewport.width, viewport.height, Boolean(mapTheme.screenFrameOverlay))),
+      walkTo: (x: number, y: number, seatId?: string | null) => {
+        clickTargetRef.current = { x, y, seatId: seatId ?? null, createdAt: Date.now() };
+      },
+    };
+    return () => {
+      canvasControlRef.current = null;
+    };
+  });
+
+  // Push live context state (carry/seat/sitting/zoom) to the Right-Thumb Action Orb
+  const onHudContextChangeRef = useRef(onHudContextChange);
+  onHudContextChangeRef.current = onHudContextChange;
+  useEffect(() => {
+    const cb = onHudContextChangeRef.current;
+    if (!cb) return;
+    const normalizedCarry: ContextCarryHint = carryHint
+      ? carryHint.kind === 'screen'
+        ? { kind: 'screen', name: '巨幕' }
+        : carryHint.kind === 'npc'
+        ? { kind: 'npc', name: NPC.name }
+        : carryHint.kind === 'player'
+        ? { kind: 'player', name: carryHint.name }
+        : carryHint.kind === 'holding'
+        ? { kind: 'holding', name: carryHint.name }
+        : { kind: 'held', name: carryHint.name }
+      : null;
+    cb({
+      carryHint: normalizedCarry,
+      nearbySeatLabel: nearbySeat?.label || null,
+      isSitting: Boolean(localMe?.isSitting),
+      zoom,
+    });
+  }, [carryHint, nearbySeat?.id, nearbySeat?.label, localMe?.isSitting, zoom]);
 
   return (
     <div
@@ -1220,8 +1423,8 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
           return pipContainer ? createPortal(miniScreen, pipContainer) : miniScreen;
         })()}
 
-      {/* Floating Emoji Reactions Overlay */}
-      <div className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+      {/* Floating Emoji Reactions Overlay (Scoped inside stage frame) */}
+      <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden">
         {reactions.map((rx) => {
           const sx = viewport.width / 2 + (rx.x - camera.x) * zoom;
           const sy =
@@ -1234,7 +1437,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
             >
               <span className="text-3xl drop-shadow-md">{rx.emoji}</span>
               {rx.label && (
-                <span className="mt-0.5 px-2 py-0.5 rounded-md bg-zinc-900/80 text-white text-[10px] font-medium whitespace-nowrap">
+                <span className="mt-0.5 px-2.5 py-0.5 rounded-full bg-white text-[#2359C7] border-2 border-[#D4E2FF] shadow-md text-[10px] font-bold whitespace-nowrap">
                   {rx.label}
                 </span>
               )}
@@ -1243,17 +1446,15 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         })}
       </div>
 
-      {/* Contextual prompts: 搬运 / 坐下 */}
-      {!isEditingScene && (carryHint || nearbySeat || localMe?.isSitting) && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
+      {/* Legacy desktop prompts & zoom bar (hidden when Portrait Mobile HUD drives them) */}
+      {!hideLegacyControls && !isEditingScene && (carryHint || nearbySeat || localMe?.isSitting) && (
+        <div className="absolute bottom-21 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5">
           {carryHint && (
             <button
               type="button"
               onClick={toggleCarryNearest}
-              className={`h-9 px-4 rounded-xl text-xs font-medium shadow-lg backdrop-blur-md flex items-center gap-2 transition-transform active:scale-95 whitespace-nowrap cursor-pointer ${
-                carryHint.kind === 'held'
-                  ? 'bg-amber-600 hover:bg-amber-500 text-white'
-                  : 'bg-zinc-900/92 hover:bg-zinc-800 text-white'
+              className={`h-10 px-4.5 rounded-full text-xs font-extrabold flex items-center gap-2 whitespace-nowrap cursor-pointer ${
+                carryHint.kind === 'held' ? 'candy-btn-warm' : 'candy-btn-next'
               }`}
             >
               <span>{carryLabel(carryHint, showCarryKey)}</span>
@@ -1263,7 +1464,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
             <button
               type="button"
               onClick={toggleSitNearest}
-              className="h-9 px-4 rounded-xl bg-zinc-900/92 hover:bg-zinc-800 text-white text-xs font-medium shadow-lg backdrop-blur-md flex items-center gap-2 transition-transform active:scale-95 whitespace-nowrap cursor-pointer"
+              className="h-10 px-4.5 rounded-full candy-btn-start text-xs font-extrabold flex items-center gap-2 whitespace-nowrap cursor-pointer"
             >
               <span>
                 {localMe?.isSitting
@@ -1275,35 +1476,38 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         </div>
       )}
 
-      {/* Desktop/Tablet Zoom Controls (Horizontal Stepper aligned with Bottom Dock) */}
-      <div className="hidden md:flex fixed right-4 bottom-4 z-20 h-12 items-center gap-0.5 bg-white/95 backdrop-blur-md border border-zinc-200 rounded-2xl px-1.5 shadow-lg">
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.max(0.52, z - 0.12))}
-          className="w-8 h-9 rounded-xl hover:bg-zinc-100 text-zinc-700 font-semibold text-sm transition-colors cursor-pointer"
-          title="缩小视角"
-          aria-label="缩小视角"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoom(defaultZoomFor(viewport.width, Boolean(mapTheme.screenFrameOverlay)))}
-          className="px-2 h-9 rounded-xl hover:bg-zinc-100 text-zinc-600 font-mono text-[11px] tabular-nums transition-colors cursor-pointer"
-          title="重置缩放"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoom((z) => Math.min(1.45, z + 0.12))}
-          className="w-8 h-9 rounded-xl hover:bg-zinc-100 text-zinc-700 font-semibold text-sm transition-colors cursor-pointer"
-          title="放大视角"
-          aria-label="放大视角"
-        >
-          +
-        </button>
-      </div>
+      {!hideLegacyControls && (
+        <div className="hidden md:flex absolute right-4 bottom-4 z-20 h-13 items-center gap-1 candy-dock rounded-full px-2">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.32, z - 0.1))}
+            className="w-8.5 h-8.5 candy-icon-btn font-extrabold text-base flex items-center justify-center cursor-pointer"
+            title="缩小视角"
+            aria-label="缩小视角"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setZoom(defaultZoomFor(viewport.width, viewport.height, Boolean(mapTheme.screenFrameOverlay)))
+            }
+            className="px-2.5 h-8.5 rounded-full hover:bg-[#E7F0FF] text-[#2258C8] font-mono font-bold text-xs tabular-nums transition-colors cursor-pointer"
+            title="重置缩放"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(1.45, z + 0.1))}
+            className="w-8.5 h-8.5 candy-icon-btn font-extrabold text-base flex items-center justify-center cursor-pointer"
+            title="放大视角"
+            aria-label="放大视角"
+          >
+            +
+          </button>
+        </div>
+      )}
     </div>
   );
 };

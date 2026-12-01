@@ -31,7 +31,7 @@
       body {
         margin: 0;
         padding: 0;
-        background: #f4f5f7;
+        background: #b8d3ff;
         -webkit-text-size-adjust: 100%;
       }
       #boot {
@@ -45,8 +45,8 @@
         padding: 24px;
         box-sizing: border-box;
         text-align: center;
-        color: #18181b;
-        background: #f4f5f7;
+        color: #1f4aa6;
+        background: linear-gradient(180deg, #9fc3ff 0%, #c7dcff 52%, #f4edff 100%);
         font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
           'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
         opacity: 0;
@@ -58,42 +58,46 @@
         }
       }
       #boot .mark {
-        width: 60px;
-        height: 60px;
-        border-radius: 19px;
-        background: #ff5a36;
+        width: 64px;
+        height: 64px;
+        border-radius: 22px;
+        background: linear-gradient(135deg, #2783ff 0%, #24a9e6 55%, #2bcba4 100%);
+        border: 4px solid #ffffff;
         display: flex;
         align-items: center;
         justify-content: center;
         color: #fff;
-        font-size: 25px;
-        font-weight: 700;
+        font-size: 27px;
+        font-weight: 800;
         letter-spacing: -0.5px;
-        box-shadow: 0 10px 28px rgba(255, 90, 54, 0.26);
+        box-shadow: 0 5px 0 #b4c5f0, 0 14px 28px rgba(42, 118, 228, 0.3);
       }
       #boot .title {
-        font-size: 15px;
-        font-weight: 600;
+        font-size: 16px;
+        font-weight: 700;
         letter-spacing: 0.2px;
+        color: #1f4aa6;
       }
       #boot .sub {
         font-size: 12.5px;
-        color: #71717a;
+        color: #5b79ba;
         margin-top: -8px;
       }
       #boot .bar {
-        width: 148px;
-        height: 3px;
+        width: 156px;
+        height: 8px;
         border-radius: 99px;
-        background: rgba(24, 24, 27, 0.09);
+        background: rgba(255, 255, 255, 0.72);
+        border: 2px solid #ffffff;
+        box-shadow: 0 3px 0 #b8c9f2;
         overflow: hidden;
       }
       #boot .bar > i {
         display: block;
-        width: 42%;
+        width: 44%;
         height: 100%;
         border-radius: 99px;
-        background: #ff5a36;
+        background: linear-gradient(90deg, #2783ff, #2bcba4);
         animation: bootSlide 1.15s ease-in-out infinite;
       }
       @keyframes bootSlide {
@@ -119,20 +123,20 @@
         margin: 0 0 12px;
         font-size: 12.5px;
         line-height: 1.6;
-        color: #71717a;
+        color: #4f6ba8;
       }
       #boot .slow button {
         appearance: none;
-        border: 0;
+        border: 3px solid #ffffff;
         cursor: pointer;
-        padding: 9px 20px;
+        padding: 9px 22px;
         border-radius: 99px;
-        background: #ff5a36;
+        background: linear-gradient(95deg, #2783ff, #2bcba4);
         color: #fff;
         font-size: 13px;
-        font-weight: 600;
+        font-weight: 700;
         font-family: inherit;
-        box-shadow: 0 6px 16px rgba(255, 90, 54, 0.28);
+        box-shadow: 0 4px 0 #b4c5f0, 0 8px 18px rgba(42, 118, 228, 0.28);
       }
       @media (prefers-reduced-motion: reduce) {
         #boot {
@@ -146,12 +150,12 @@
       }
     </style>
   </head>
-  <body class="bg-[#F4F5F7] text-[#18181B] antialiased selection:bg-[#FF5A36]/20 selection:text-[#18181B]">
+  <body class="bg-[#C2D8FF] text-[#1D449B] antialiased selection:bg-[#2B86FF]/20 selection:text-[#1D449B]">
     <div id="root">
       <div id="boot">
         <div class="mark">K</div>
         <div class="title">正在进入 KokoSpace</div>
-        <div class="sub">日落天台影院</div>
+        <div class="sub">云端共看影院空间</div>
         <div class="bar"><i></i></div>
         <div class="slow">
           <p>网络有点慢，资源还没加载完。<br />换个网络或挂代理会快很多。</p>

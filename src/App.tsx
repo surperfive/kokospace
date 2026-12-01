@@ -13,14 +13,23 @@ import {
   Share2,
   Check,
   Send,
-  X,
   Power,
   RefreshCw,
   Loader2,
   PictureInPicture2,
   Palette,
   ChevronDown,
-  MoreHorizontal,
+  ChevronRight,
+  ChevronLeft,
+  Settings,
+  Sparkles,
+  Armchair,
+  ArrowUpFromLine,
+  Hand,
+  ArrowDownToLine,
+  Smartphone,
+  Maximize2,
+  Radio,
 } from 'lucide-react';
 import {
   AvatarConfig,
@@ -54,7 +63,11 @@ import {
   removeWatchHistory,
   type WatchHistoryItem,
 } from './lib/watchHistory';
-import { MetaverseCanvas } from './components/MetaverseCanvas';
+import {
+  MetaverseCanvas,
+  type MetaverseCanvasControl,
+  type MetaverseHudContext,
+} from './components/MetaverseCanvas';
 import { MobileJoystick } from './components/MobileJoystick';
 import { AvatarEditorModal } from './components/AvatarEditorModal';
 import { VideoQueueDrawer } from './components/VideoQueueDrawer';
@@ -62,7 +75,29 @@ import { SceneEditorModal } from './components/SceneEditorModal';
 import { DeveloperDocsModal } from './components/DeveloperDocsModal';
 import { PixelArtStudio } from './components/PixelArtStudio';
 import { AiDirectorModal } from './components/AiDirectorModal';
+import { MobileBottomSheet } from './components/MobileBottomSheet';
+import { MobileSettingsSheet } from './components/MobileSettingsSheet';
 import { useDocumentPip } from './hooks/useDocumentPip';
+import {
+  computeUnreadChatCount,
+  findNearestAvailableSeat,
+  getVisibleChatTicker,
+  nextCheerStreak,
+  QUICK_CHAT_PRESETS,
+  resolveContextAction,
+  toggleSheet,
+  type CheerStreakState,
+  type SheetId,
+} from './lib/mobileHudLogic';
+import {
+  isSfxEnabled,
+  playActionSfx,
+  playCheerSfx,
+  playCloseSheetSfx,
+  playOpenSheetSfx,
+  playTapSfx,
+  setSfxEnabled,
+} from './lib/mobileGameSfx';
 
 function getInitialRoomId(): string {
   const params = new URLSearchParams(window.location.search);
@@ -143,26 +178,43 @@ export default function App() {
     () => new Map()
   );
 
-  // UI & Interaction Controls
+  // UI & Portrait Mobile Game HUD Controls
   const [isMicOn, setIsMicOn] = useState(false);
   const [isBroadcasting, setIsBroadcasting] = useState(false);
   const [nearbyCount, setNearbyCount] = useState(0);
   const [inStageZone, setInStageZone] = useState(false);
   const [joystickVec, setJoystickVec] = useState({ dx: 0, dy: 0 });
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [isTheaterFocused, setIsTheaterFocused] = useState(false);
   /** 小窗模式：巨幕缩成可拖动的浮窗，和影院聚焦互斥 */
   const [isMiniPlayer, setIsMiniPlayer] = useState(false);
-  const [showQueueDrawer, setShowQueueDrawer] = useState(false);
-  const [showSceneModal, setShowSceneModal] = useState(false);
-  const [showDocsModal, setShowDocsModal] = useState(false);
-  const [showPixelStudio, setShowPixelStudio] = useState(false);
-  const [showAiModal, setShowAiModal] = useState(false);
+  /** 竖屏手游单活动底栏抽屉状态机（同时只打开一个面板） */
+  const [activeSheet, setActiveSheet] = useState<SheetId>(null);
+  /** 竖屏手游配置开关 */
+  const [sfxEnabledState, setSfxEnabledState] = useState<boolean>(() => isSfxEnabled());
+  const [showJoystick, setShowJoystick] = useState<boolean>(() => {
+    const saved = localStorage.getItem('koko_show_joystick');
+    return saved === null ? true : saved === '1';
+  });
+  const [showChatTicker, setShowChatTicker] = useState<boolean>(() => {
+    const saved = localStorage.getItem('koko_show_chat_ticker');
+    return saved === null ? true : saved === '1';
+  });
+  const [isWideDesktop, setIsWideDesktop] = useState(false);
+  const [rightRailCollapsed, setRightRailCollapsed] = useState(false);
+  const [seenChatCount, setSeenChatCount] = useState(0);
+  const [cheerStreak, setCheerStreak] = useState<CheerStreakState>({ count: 0, lastAtMs: 0 });
+  const [cheerBadgeText, setCheerBadgeText] = useState<string | null>(null);
+  const cheerTimerRef = useRef<number | null>(null);
+  const canvasControlRef = useRef<MetaverseCanvasControl | null>(null);
+  const [hudContext, setHudContext] = useState<MetaverseHudContext>({
+    carryHint: null,
+    nearbySeatLabel: null,
+    isSitting: false,
+    zoom: 0.44,
+  });
   /** 画板导出后待挂的画（挂到墙上时塞进 furniture.art） */
   const [pendingArt, setPendingArt] = useState<string | null>(null);
   const [showEmojiMenu, setShowEmojiMenu] = useState(false);
-  const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const [showChatDrawer, setShowChatDrawer] = useState(false);
   const [chatInput, setChatInput] = useState('');
   /** 聊天里贴链接触发的点播正在解析（慢的时候要十几秒，得让用户看到还在跑） */
   const [chatEnqueueing, setChatEnqueueing] = useState(false);
@@ -188,8 +240,6 @@ export default function App() {
   );
   // 手动断开：与网络掉线区分开。true 时连接 effect 不重连、不发送任何业务消息。
   const [manuallyDisconnected, setManuallyDisconnected] = useState(false);
-  /** 连接方式选择菜单（点状态胶囊展开） */
-  const [showLinkMenu, setShowLinkMenu] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const manuallyDisconnectedRef = useRef<boolean>(false);
@@ -282,14 +332,41 @@ export default function App() {
     }
   }, []);
 
-  // Detect touch capability for responsive virtual joystick
+  // Sync document state for testability and clear unread chat count when chat sheet opens
   useEffect(() => {
-    const checkTouch = () => {
-      setIsTouchDevice('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth < 768);
+    document.body.dataset.state = hasEnteredRoom ? 'playing' : 'title';
+  }, [hasEnteredRoom]);
+
+  useEffect(() => {
+    if (activeSheet === 'chat') {
+      setSeenChatCount(chatHistory.length);
+    }
+  }, [activeSheet, chatHistory.length]);
+
+  useEffect(() => {
+    if (!activeSheet && !showEmojiMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowEmojiMenu(false);
+        setActiveSheet(null);
+      }
     };
-    checkTouch();
-    window.addEventListener('resize', checkTouch);
-    return () => window.removeEventListener('resize', checkTouch);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeSheet, showEmojiMenu]);
+
+  const openOrToggleSheet = useCallback((target: Exclude<SheetId, null>) => {
+    setShowEmojiMenu(false);
+    setActiveSheet((prev) => {
+      const next = toggleSheet(prev, target);
+      if (next) playOpenSheetSfx();
+      else playCloseSheetSfx();
+      return next;
+    });
+  }, []);
+
+  const closeActiveSheet = useCallback(() => {
+    setActiveSheet(null);
   }, []);
 
   // Initialize Spatial Audio Manager
@@ -961,6 +1038,7 @@ export default function App() {
 
     setHasEnteredRoom(true);
     setShowAvatarModal(false);
+    setActiveSheet(null);
   };
 
   /** 手动断开整个房间连接 / 重新连接。断开后所有收发都停，再点恢复。 */
@@ -1459,7 +1537,7 @@ export default function App() {
   /** 画板「挂到房间」：带着这张画进场景编辑，下一次点房间就把画框放到那儿 */
   const handleHangArt = (dataUrl: string) => {
     setPendingArt(dataUrl);
-    setShowPixelStudio(false);
+    setActiveSheet(null);
     setIsEditingScene(true);
     setSelectedBrush('art_frame');
     showToast('点一下房间的墙，把画挂上去');
@@ -1522,678 +1600,976 @@ export default function App() {
         ? '连接中'
         : '云端';
 
+  const contextAction = useMemo(
+    () =>
+      resolveContextAction({
+        carryHint: hudContext.carryHint,
+        nearbySeatLabel: hudContext.nearbySeatLabel,
+        isSitting: hudContext.isSitting,
+      }),
+    [hudContext.carryHint, hudContext.nearbySeatLabel, hudContext.isSitting]
+  );
+
+  const unreadChatCount = computeUnreadChatCount(
+    chatHistory.length,
+    seenChatCount,
+    activeSheet === 'chat'
+  );
+  const liveTickerMessages = useMemo(
+    () => getVisibleChatTicker(chatHistory, 3),
+    [chatHistory]
+  );
+
+  const handlePrimaryActionOrb = () => {
+    if (contextAction.id === 'sit' || contextAction.id === 'stand') {
+      canvasControlRef.current?.toggleSit();
+      return;
+    }
+    if (
+      contextAction.id === 'carry' ||
+      contextAction.id === 'drop' ||
+      contextAction.id === 'escape'
+    ) {
+      canvasControlRef.current?.toggleCarry();
+      return;
+    }
+    // Idle Cheer Combo Streak
+    const res = nextCheerStreak(cheerStreak, Date.now());
+    setCheerStreak(res.next);
+    setCheerBadgeText(res.badgeText);
+    playCheerSfx(res.next.count);
+    sendReaction(res.emoji, res.label);
+    if (cheerTimerRef.current) window.clearTimeout(cheerTimerRef.current);
+    cheerTimerRef.current = window.setTimeout(() => {
+      setCheerBadgeText(null);
+    }, 2400);
+  };
+
+  const contextActionBtnClass =
+    contextAction.variant === 'warm'
+      ? 'candy-btn-warm'
+      : contextAction.variant === 'next'
+      ? 'candy-btn-next'
+      : contextAction.variant === 'mint'
+      ? 'candy-btn-mint'
+      : 'candy-btn-start';
+
+  const renderContextActionIcon = () => {
+    switch (contextAction.icon) {
+      case 'sit':
+        return <Armchair className="w-5 h-5 stroke-[2.5]" />;
+      case 'stand':
+        return <ArrowUpFromLine className="w-5 h-5 stroke-[2.6]" />;
+      case 'carry':
+        return <Hand className="w-5 h-5 stroke-[2.5]" />;
+      case 'drop':
+        return <ArrowDownToLine className="w-5 h-5 stroke-[2.6]" />;
+      default:
+        return <Sparkles className="w-5 h-5 stroke-[2.5]" />;
+    }
+  };
+
+  const handleAutoFindSeat = () => {
+    const me = players.find((p) => p.id === localPlayerId);
+    const px = me?.x ?? currentMapTheme.spawnPoint.x;
+    const py = me?.y ?? currentMapTheme.spawnPoint.y;
+    const occupied = new Set(
+      players
+        .filter((p) => p.id !== localPlayerId && p.isSitting && p.seatId)
+        .map((p) => p.seatId as string)
+    );
+    const seat = findNearestAvailableSeat(px, py, furniture, occupied);
+    if (!seat) {
+      playTapSfx();
+      showToast('当前座位已满，可点击地板自由漫步');
+      return;
+    }
+    playActionSfx();
+    canvasControlRef.current?.walkTo(seat.x, seat.y, seat.id);
+    showToast(`正在前往「${seat.label || '观影座位'}」…`);
+  };
+
   return (
-    <div className="relative w-full h-full bg-[#F4F5F7] overflow-hidden flex flex-col">
-      {/* Full-Viewport 2D Spatial World (Zero Top Chrome) */}
-      <main className="relative flex-1 min-h-0">
-        {hasEnteredRoom && (
-          <MetaverseCanvas
-            mapTheme={currentMapTheme}
-            players={players}
-            localPlayerId={localPlayerId}
-            localFallback={{ name: playerName, avatar }}
-            furniture={furniture}
-            videoState={videoState}
-            serverTimeOffsetMs={serverTimeOffsetMs}
-            reactions={reactions}
-            chatBubbles={chatBubbles}
-            joystickVector={joystickVec}
-            isEditingScene={isEditingScene}
-            selectedBrush={selectedBrush}
-            isTheaterFocused={isTheaterFocused}
-            isMini={isMiniPlayer}
-            onToggleMini={handleToggleMini}
-            pipContainer={pip.container}
-            onTogglePip={handleTogglePip}
-            pipSupported={pip.supported}
-            unmuteSignal={unmuteSignal}
-            miniChat={miniChatFeed}
-            onOpenChat={() => setShowChatDrawer(true)}
-            miniMessages={chatHistory}
-            onSendMiniChat={handleSendChatText}
-            onEnqueueMini={(url) => handleEnqueueUrl(url, '')}
-            activeWidgets={activeWidgets}
-            onMoveLocalPlayer={handleMoveLocalPlayer}
-            onCarry={handleCarry}
-            screenAnchor={screenAnchor}
-            onPlaceOrRemoveFurniture={handlePlaceOrRemoveFurniture}
-            onToggleTheaterFocus={handleToggleTheaterFocus}
-            onOpenQueue={() => setShowQueueDrawer(true)}
-            onVideoControl={handleVideoControl}
-            onPlaybackTime={handlePlaybackTime}
-            onMediaEnded={handleMediaEnded}
-            hasNext={hasNext}
-            onSkipNext={handleSkipNext}
-            canControlProgress={
-              !videoState.controllerId || videoState.controllerId === localPlayerId
-            }
-            canSkip={canSkipVideo}
-            skipStepSec={skipStepSec}
-            autoSkipOutroSec={autoSkipOutroSec}
-            onProximityUpdate={(count, stage) => {
-              setNearbyCount(count);
-              setInStageZone(stage);
-            }}
-          />
-        )}
+    <div className="relative w-full h-[100dvh] candy-sky-bg flex items-center justify-center overflow-hidden">
+      {/* Desktop Outer Stage Ratio Switcher (subtle pill outside the portrait phone frame) */}
+      <button
+        type="button"
+        onClick={() => {
+          playTapSfx();
+          setIsWideDesktop((v) => !v);
+        }}
+        className="hidden sm:flex fixed top-3 right-3 z-20 h-9 px-3.5 rounded-full candy-dock text-[#2358C6] text-xs font-extrabold items-center gap-1.5 cursor-pointer hover:brightness-105"
+        title={isWideDesktop ? '切换回竖屏手游画幅' : '展开桌面宽屏视野'}
+      >
+        {isWideDesktop ? <Smartphone className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+        <span>{isWideDesktop ? '竖屏手游' : '宽屏视野'}</span>
+      </button>
 
-        {/* Scene Edit Mode Floating Strip (Anchored above Bottom Dock) */}
-        {isEditingScene && (
-          <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-zinc-900/95 text-white text-xs font-medium shadow-xl flex items-center gap-3 whitespace-nowrap">
-            <span>场景编辑：点击放置「{selectedBrush === 'erase' ? '移除家具' : selectedBrush}」</span>
-            <button
-              type="button"
-              onClick={() => setShowSceneModal(true)}
-              className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
-            >
-              更换家具
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsEditingScene(false)}
-              className="px-2.5 py-1 rounded-lg bg-[#FF5A36] hover:bg-[#E84B28] font-semibold cursor-pointer"
-            >
-              完成
-            </button>
-          </div>
-        )}
+      {/* Portrait Mobile Game Stage Cabinet */}
+      <div className={`mobile-game-stage ${isWideDesktop ? 'mobile-game-stage-wide' : ''}`}>
+        <main className="relative w-full h-full overflow-hidden">
+          {hasEnteredRoom && (
+            <MetaverseCanvas
+              mapTheme={currentMapTheme}
+              players={players}
+              localPlayerId={localPlayerId}
+              localFallback={{ name: playerName, avatar }}
+              furniture={furniture}
+              videoState={videoState}
+              serverTimeOffsetMs={serverTimeOffsetMs}
+              reactions={reactions}
+              chatBubbles={chatBubbles}
+              joystickVector={joystickVec}
+              isEditingScene={isEditingScene}
+              selectedBrush={selectedBrush}
+              isTheaterFocused={isTheaterFocused}
+              isMini={isMiniPlayer}
+              onToggleMini={handleToggleMini}
+              pipContainer={pip.container}
+              onTogglePip={handleTogglePip}
+              pipSupported={pip.supported}
+              unmuteSignal={unmuteSignal}
+              miniChat={miniChatFeed}
+              onOpenChat={() => openOrToggleSheet('chat')}
+              miniMessages={chatHistory}
+              onSendMiniChat={handleSendChatText}
+              onEnqueueMini={(url) => handleEnqueueUrl(url, '')}
+              activeWidgets={activeWidgets}
+              onMoveLocalPlayer={handleMoveLocalPlayer}
+              onCarry={handleCarry}
+              screenAnchor={screenAnchor}
+              onPlaceOrRemoveFurniture={handlePlaceOrRemoveFurniture}
+              onToggleTheaterFocus={handleToggleTheaterFocus}
+              onOpenQueue={() => openOrToggleSheet('queue')}
+              onVideoControl={handleVideoControl}
+              onPlaybackTime={handlePlaybackTime}
+              onMediaEnded={handleMediaEnded}
+              hasNext={hasNext}
+              onSkipNext={handleSkipNext}
+              canControlProgress={
+                !videoState.controllerId || videoState.controllerId === localPlayerId
+              }
+              canSkip={canSkipVideo}
+              skipStepSec={skipStepSec}
+              autoSkipOutroSec={autoSkipOutroSec}
+              onProximityUpdate={(count, stage) => {
+                setNearbyCount(count);
+                setInStageZone(stage);
+              }}
+              canvasControlRef={canvasControlRef}
+              onHudContextChange={setHudContext}
+              hideLegacyControls
+            />
+          )}
 
-        {/* Mobile Virtual Joystick (Bottom-Left Thumb Zone above dock) */}
-        {hasEnteredRoom && isTouchDevice && !isTheaterFocused && !isEditingScene && (
-          <div className="fixed left-4 bottom-20 z-30">
-            <MobileJoystick onVectorChange={setJoystickVec} />
-          </div>
-        )}
+          {/* =================================================================
+              ZONE 1: Top Portrait Mobile Game Header (Compact <= 52px)
+             ================================================================= */}
+          {hasEnteredRoom && !isTheaterFocused && (
+            <header className="absolute top-2.5 inset-x-2.5 z-30 flex items-center justify-between gap-2 pointer-events-none">
+              {/* Left: Player & Room Status Capsule */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('room')}
+                className="pointer-events-auto h-11 pl-1.5 pr-2.5 rounded-full candy-counter flex items-center gap-2 max-w-[58%] min-w-0 cursor-pointer active:translate-y-[1px]"
+                title="房间与连接设置"
+              >
+                <span
+                  className="w-8 h-8 rounded-full border-2 border-white shadow-xs shrink-0 flex items-center justify-center text-white text-xs font-extrabold"
+                  style={{ backgroundColor: avatar.hairColor }}
+                >
+                  {playerName.slice(0, 1)}
+                </span>
+                <div className="min-w-0 text-left leading-tight">
+                  <div className="font-display text-xs font-extrabold text-[#1A4AB4] truncate">
+                    {playerName}
+                  </div>
+                  <div className="text-[10px] font-bold text-[#4B72C4] truncate flex items-center gap-1">
+                    <span className="truncate">{currentMapTheme.name}</span>
+                    {manuallyDisconnected && <span className="text-[#D64258]">· 离线</span>}
+                  </div>
+                </div>
+                <ChevronDown className="w-3.5 h-3.5 text-[#2E6EE0] shrink-0 stroke-[2.8]" />
+              </button>
 
-        {/* Top-Left: Room Identity, Online Count & Connection Popover */}
-        {hasEnteredRoom && !isTheaterFocused && (
-          <div className="fixed top-3.5 left-3.5 z-30 flex items-center gap-1.5 sm:gap-2 max-w-[calc(100vw-132px)] sm:max-w-none">
-            <div className="relative min-w-0">
+              {/* Right: Star Online Capsule + Settings + Invite Pebbles */}
+              <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openOrToggleSheet('room')}
+                  className="h-10 px-2.5 rounded-full candy-counter flex items-center gap-1 font-display font-extrabold text-xs tabular-nums text-[#1E54C8] cursor-pointer"
+                  title="在线伙伴"
+                >
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 candy-star-glow shrink-0" aria-hidden="true">
+                    <path
+                      d="M12 2.4l2.75 5.58 6.16.9-4.46 4.35 1.05 6.13L12 16.46l-5.5 2.9 1.05-6.13-4.46-4.35 6.16-.9L12 2.4z"
+                      fill="#FFCA3A"
+                      stroke="#F5931E"
+                      strokeWidth="1.6"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span>{Math.max(1, players.length)}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openOrToggleSheet('settings')}
+                  className="w-10 h-10 candy-icon-btn flex items-center justify-center cursor-pointer"
+                  title="游戏设置"
+                  aria-label="游戏设置"
+                >
+                  <Settings className="w-4.5 h-4.5 stroke-[2.5]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playActionSfx();
+                    copyInviteLink();
+                  }}
+                  className="w-10 h-10 rounded-[14px] candy-btn-start flex items-center justify-center cursor-pointer"
+                  title="复制房间邀请链接"
+                  aria-label="邀请好友"
+                >
+                  {copiedLink ? (
+                    <Check className="w-4.5 h-4.5 stroke-[3]" />
+                  ) : (
+                    <Share2 className="w-4 h-4 stroke-[2.6]" />
+                  )}
+                </button>
+              </div>
+            </header>
+          )}
+
+          {/* =================================================================
+              ZONE 2: Right Vertical Collapsible Edge Tool Rail
+             ================================================================= */}
+          {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
+            <div className="absolute right-2.5 top-[68px] z-25 flex flex-col items-end gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  setShowEmojiMenu(false);
-                  setShowMoreMenu(false);
-                  setShowLinkMenu((v) => !v);
+                  playTapSfx();
+                  setRightRailCollapsed((v) => !v);
                 }}
-                className="h-11 px-3.5 rounded-2xl bg-white/94 backdrop-blur-md border border-zinc-200/90 shadow-sm hover:bg-white text-xs text-zinc-700 flex items-center gap-2 transition-colors whitespace-nowrap max-w-full cursor-pointer"
-                title="房间信息、连接方式与快捷键"
+                className="w-8 h-8 candy-icon-btn flex items-center justify-center cursor-pointer"
+                title={rightRailCollapsed ? '展开快捷工具栏' : '收起快捷工具栏'}
+                aria-label={rightRailCollapsed ? '展开快捷工具栏' : '收起快捷工具栏'}
               >
-                <span className="font-display font-bold text-sm tracking-tight text-zinc-900 shrink-0">
-                  KokoSpace
-                </span>
-                <span className="hidden sm:inline text-zinc-300" aria-hidden="true">·</span>
-                <span className="hidden sm:inline text-zinc-700 font-medium truncate max-w-[140px]">
-                  {currentMapTheme.name}
-                </span>
-                <span className="text-zinc-300" aria-hidden="true">·</span>
-                <span className="tabular-nums text-zinc-500 shrink-0">{players.length} 人</span>
-                <span className="hidden md:inline text-zinc-300" aria-hidden="true">·</span>
-                <span
-                  className={`hidden md:inline shrink-0 ${
-                    manuallyDisconnected
-                      ? 'text-red-600 font-medium'
-                      : linkMode === 'direct'
-                        ? 'text-emerald-700 font-medium'
-                        : 'text-zinc-600'
-                  }`}
-                >
-                  {connectionLabel}
-                </span>
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                {rightRailCollapsed ? (
+                  <ChevronLeft className="w-4 h-4 stroke-[2.8]" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 stroke-[2.8]" />
+                )}
               </button>
 
-              {showLinkMenu && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setShowLinkMenu(false)} />
-                  <div className="absolute left-0 top-full mt-2 z-40 w-72 rounded-2xl border border-zinc-200 bg-white p-2.5 shadow-2xl space-y-1.5">
-                    <div className="px-2.5 pt-1 pb-1.5 border-b border-zinc-100 flex items-center justify-between text-[11px]">
-                      <span className="font-semibold text-zinc-800 font-mono">房间 #{roomId}</span>
-                      <span className={isBroadcasting ? 'text-[#FF5A36] font-medium' : 'text-zinc-500'}>
-                        {isBroadcasting
-                          ? '舞台广播中'
-                          : inStageZone
-                            ? '舞台区 · 可广播'
-                            : `声场 ${nearbyCount} 人`}
-                      </span>
-                    </div>
+              {!rightRailCollapsed && (
+                <div className="flex flex-col items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleAutoFindSeat}
+                    className="w-10 h-10 candy-rail-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                    title="一键寻座入座"
+                  >
+                    <Armchair className="w-3.5 h-3.5 text-[#F4872A] stroke-[2.4]" />
+                    <span className="text-[9px] font-extrabold leading-none text-[#255BC7]">找座</span>
+                  </button>
 
-                    <div className="px-2.5 pt-1 text-[11px] font-semibold text-zinc-400">连接方式</div>
-                    {(
-                      [
-                        {
-                          id: 'direct' as const,
-                          title: '直连（P2P）',
-                          desc: '房主直连低延迟，失败时自动回落云端',
-                        },
-                        {
-                          id: 'cloud' as const,
-                          title: '云端中继',
-                          desc: '统一走云端服务器，稳定不受网络限制',
-                        },
-                      ]
-                    ).map((opt) => {
-                      const active =
-                        !manuallyDisconnected &&
-                        (opt.id === 'direct'
-                          ? linkMode === 'direct' || linkMode === 'connecting'
-                          : linkMode === 'cloud' || linkMode === 'off');
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          disabled={!isRoomHost || manuallyDisconnected}
-                          onClick={() => {
-                            if (!isRoomHost || manuallyDisconnected) return;
-                            setShowLinkMenu(false);
-                            linkSwitchRef.current?.(opt.id);
-                          }}
-                          className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors ${
-                            isRoomHost && !manuallyDisconnected
-                              ? 'hover:bg-zinc-50 cursor-pointer'
-                              : 'opacity-50 cursor-not-allowed'
-                          }`}
-                        >
-                          <span
-                            className={`mt-1 h-3 w-3 shrink-0 rounded-full border ${
-                              active ? 'border-zinc-900 bg-zinc-900' : 'border-zinc-300 bg-white'
-                            }`}
-                          />
-                          <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-zinc-900">{opt.title}</span>
-                            <span className="block text-[11px] leading-snug text-zinc-500 mt-0.5">{opt.desc}</span>
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <button
+                    type="button"
+                    onClick={() => openOrToggleSheet('pixel')}
+                    className="w-10 h-10 candy-rail-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                    title="像素画板"
+                  >
+                    <Palette className="w-3.5 h-3.5 text-[#259EE0] stroke-[2.4]" />
+                    <span className="text-[9px] font-extrabold leading-none text-[#255BC7]">画板</span>
+                  </button>
 
-                    {!isRoomHost && !manuallyDisconnected && linkMode === 'cloud' && p2pHostRef.current && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowLinkMenu(false);
-                          p2pRetryRef.current?.();
-                        }}
-                        className="w-full rounded-xl bg-zinc-100 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-200 cursor-pointer"
-                      >
-                        重试直连房主
-                      </button>
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSfx();
+                      handleToggleMini();
+                    }}
+                    className={`w-10 h-10 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                      isMiniPlayer ? 'rounded-[15px] candy-btn-start' : 'candy-rail-btn'
+                    }`}
+                    title={isMiniPlayer ? '关闭小窗' : '悬浮小窗'}
+                  >
+                    <PictureInPicture2 className="w-3.5 h-3.5 stroke-[2.4]" />
+                    <span className="text-[9px] font-extrabold leading-none">小窗</span>
+                  </button>
 
-                    <div className="border-t border-zinc-100 pt-2 px-2.5 text-[11px] text-zinc-400">
-                      WASD 移动 · E 落座 · F 举起 · 滚轮缩放
-                    </div>
-
-                    <div className="border-t border-zinc-100 pt-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowLinkMenu(false);
-                          handleToggleConnection();
-                        }}
-                        className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-medium cursor-pointer ${
-                          manuallyDisconnected
-                            ? 'text-emerald-700 hover:bg-emerald-50'
-                            : 'text-red-600 hover:bg-red-50'
-                        }`}
-                      >
-                        {manuallyDisconnected ? (
-                          <RefreshCw className="w-3.5 h-3.5" />
-                        ) : (
-                          <Power className="w-3.5 h-3.5" />
-                        )}
-                        <span>{manuallyDisconnected ? '重新连接房间' : '断开房间连接'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </>
+                  <button
+                    type="button"
+                    onClick={() => openOrToggleSheet('docs')}
+                    className="w-10 h-10 candy-rail-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                    title="社区插件与文档"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-[#6B62EC] stroke-[2.4]" />
+                    <span className="text-[9px] font-extrabold leading-none text-[#255BC7]">插件</span>
+                  </button>
+                </div>
               )}
             </div>
+          )}
 
-            {manuallyDisconnected && (
+          {/* Scene Edit Floating Strip */}
+          {hasEnteredRoom && isEditingScene && (
+            <div className="absolute bottom-[80px] left-1/2 -translate-x-1/2 z-30 max-w-[92%] px-3.5 py-2 rounded-full candy-dock text-[#1E47A3] text-xs font-bold flex items-center gap-2 whitespace-nowrap">
+              <span className="truncate">
+                画笔: {selectedBrush === 'erase' ? '移除' : selectedBrush}
+              </span>
               <button
                 type="button"
-                onClick={handleToggleConnection}
-                className="h-11 px-2.5 sm:px-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                onClick={() => openOrToggleSheet('scene')}
+                className="h-8 px-2.5 rounded-full candy-btn-soft text-[11px] font-bold cursor-pointer shrink-0"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>重连</span>
+                换家具
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playActionSfx();
+                  setIsEditingScene(false);
+                }}
+                className="h-8 px-3 rounded-full candy-btn-start text-[11px] font-extrabold cursor-pointer shrink-0"
+              >
+                完成
+              </button>
+            </div>
+          )}
+
+          {/* =================================================================
+              ZONE 3A: Left-Bottom Live Semi-Transparent Chat Ticker
+             ================================================================= */}
+          {hasEnteredRoom &&
+            !isTheaterFocused &&
+            !isEditingScene &&
+            showChatTicker &&
+            liveTickerMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('chat')}
+                className={`absolute left-3 z-25 flex flex-col items-start gap-1 max-w-[54%] text-left cursor-pointer ${
+                  showJoystick ? 'bottom-[172px]' : 'bottom-[82px]'
+                }`}
+                aria-label="实时弹幕预览"
+              >
+                {liveTickerMessages.map((m) => (
+                  <div
+                    key={m.id}
+                    className="candy-ticker-line px-2.5 py-1 rounded-2xl text-[11px] leading-snug max-w-full truncate"
+                  >
+                    {!m.isSystem && (
+                      <span className="font-extrabold text-[#7CC4FF] mr-1">{m.playerName}:</span>
+                    )}
+                    <span className={m.isSystem ? 'text-[#B9D4FF]' : 'text-white'}>{m.text}</span>
+                  </div>
+                ))}
               </button>
             )}
-          </div>
-        )}
 
-        {/* Top-Right: Space Appearance, Scene, Mini Window & Primary Invite CTA */}
-        {hasEnteredRoom && !isTheaterFocused && (
-          <div className="fixed top-3.5 right-3.5 z-30 flex items-center gap-2">
-            <div className="h-11 px-1.5 rounded-2xl bg-white/94 backdrop-blur-md border border-zinc-200/90 shadow-sm flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowEmojiMenu(false);
-                  setShowMoreMenu(false);
-                  setShowLinkMenu(false);
-                  setShowSceneModal(true);
-                }}
-                className={`hidden sm:flex h-8.5 px-2.5 rounded-xl text-xs font-medium items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  showSceneModal ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
-                }`}
-                title="场景布置与地图切换"
-              >
-                <MapIcon className="w-3.5 h-3.5" />
-                <span>场景</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowEmojiMenu(false);
-                  setShowMoreMenu(false);
-                  setShowLinkMenu(false);
-                  setShowAvatarModal(true);
-                }}
-                className={`h-8.5 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  showAvatarModal ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
-                }`}
-                title="更换角色形象与穿搭"
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
-                  style={{ backgroundColor: avatar.hairColor }}
-                  aria-hidden="true"
-                />
-                <span className="hidden sm:inline">换装</span>
-                <UserCog className="w-3.5 h-3.5 sm:hidden" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleToggleMini}
-                className={`hidden md:flex h-8.5 px-2.5 rounded-xl text-xs font-medium items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isMiniPlayer ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
-                }`}
-                title={isMiniPlayer ? '关闭悬浮小窗' : '打开悬浮小窗'}
-              >
-                <PictureInPicture2 className="w-3.5 h-3.5" />
-                <span className="hidden lg:inline">小窗</span>
-              </button>
+          {/* =================================================================
+              ZONE 3B: Lower-Left Virtual Thumbstick (Touch + Mouse Unified)
+             ================================================================= */}
+          {hasEnteredRoom && showJoystick && !isTheaterFocused && !isEditingScene && (
+            <div className="absolute left-3.5 bottom-[78px] z-30">
+              <MobileJoystick onVectorChange={setJoystickVec} />
             </div>
+          )}
 
-            <button
-              type="button"
-              onClick={copyInviteLink}
-              className="h-11 px-3.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium flex items-center justify-center gap-1.5 shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="复制房间邀请链接"
-            >
-              {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Share2 className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{copiedLink ? '已复制' : '邀请'}</span>
-            </button>
-          </div>
-        )}
+          {/* =================================================================
+              ZONE 3C: Lower-Right Portrait Mobile Game Action Cluster
+             ================================================================= */}
+          {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
+            <div className="absolute right-3.5 bottom-[78px] z-30 flex items-end gap-2.5">
+              {/* Orbiting Secondary Mini-Orbs (Voice Mic + Emoji Wheel) */}
+              <div className="flex flex-col items-center gap-2 pb-1">
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSfx();
+                      setShowEmojiMenu((v) => !v);
+                    }}
+                    className={`w-11 h-11 candy-action-orb cursor-pointer ${
+                      showEmojiMenu ? 'candy-btn-next' : 'candy-icon-btn rounded-full'
+                    }`}
+                    title="快捷表情互动"
+                    aria-label="快捷表情互动"
+                  >
+                    <Smile className="w-5 h-5 stroke-[2.4]" />
+                  </button>
 
-        {/* Bottom-Center: Streamlined Live Social & Cinema Action Dock */}
-        {hasEnteredRoom && (
-          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 h-12 max-w-[calc(100vw-16px)] flex items-center gap-0.5 sm:gap-1 px-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-zinc-200 shadow-xl">
-            {/* Group 1: Voice & Stage Broadcast */}
-            <button
-              type="button"
-              onClick={toggleMic}
-              className={`h-9 px-2.5 sm:px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                isMicOn
-                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                  : 'text-zinc-700 hover:bg-zinc-100'
-              }`}
-              title={isMicOn ? '关闭麦克风' : '开启空间语音麦克风'}
-            >
-              {isMicOn ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
-              <span className="hidden lg:inline">{isMicOn ? '麦已开' : '开麦'}</span>
-            </button>
+                  {showEmojiMenu && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-30"
+                        onClick={() => setShowEmojiMenu(false)}
+                      />
+                      <div className="absolute bottom-13 right-0 z-40 w-64 p-2.5 rounded-3xl candy-popover grid grid-cols-4 gap-1.5">
+                        {activeReactions.map((r) => (
+                          <button
+                            key={`${r.emoji}-${r.label}`}
+                            type="button"
+                            onClick={() => {
+                              playCheerSfx(1);
+                              sendReaction(r.emoji, r.label);
+                            }}
+                            className="p-2 rounded-2xl candy-card flex flex-col items-center gap-0.5 active:scale-90 cursor-pointer"
+                          >
+                            <span className="text-xl leading-none">{r.emoji}</span>
+                            <span className="text-[10px] font-bold text-[#3D67BE] truncate max-w-full mt-0.5">
+                              {r.label}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
 
-            <button
-              type="button"
-              onClick={toggleBroadcast}
-              className={`h-9 px-2.5 sm:px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                isBroadcasting
-                  ? 'bg-[#FF5A36] text-white hover:bg-[#E84B28]'
-                  : inStageZone
-                    ? 'bg-amber-50 text-amber-800 hover:bg-amber-100'
-                    : 'text-zinc-700 hover:bg-zinc-100'
-              }`}
-              title="切换舞台全员广播"
-            >
-              <Megaphone className="w-4 h-4" />
-              <span className="hidden lg:inline">{isBroadcasting ? '广播中' : '广播'}</span>
-            </button>
-
-            <div className="w-px h-5 bg-zinc-200 mx-0.5 shrink-0" />
-
-            {/* Group 2: Cinema Queue & AI Director */}
-            <button
-              type="button"
-              onClick={() => {
-                setShowEmojiMenu(false);
-                setShowMoreMenu(false);
-                setShowQueueDrawer(true);
-              }}
-              className={`h-9 px-2.5 sm:px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showQueueDrawer ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
-              }`}
-              title="打开点播队列"
-            >
-              <ListVideo className="w-4 h-4" />
-              <span className="hidden sm:inline">点播</span>
-              {videoState.queue.length > 0 && (
-                <span
-                  className={`hidden sm:inline text-[11px] font-mono tabular-nums ${
-                    showQueueDrawer ? 'text-zinc-300' : 'text-zinc-400'
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    void toggleMic();
+                  }}
+                  className={`w-11 h-11 candy-action-orb cursor-pointer relative ${
+                    isMicOn ? 'candy-btn-mint' : 'candy-icon-btn rounded-full'
                   }`}
+                  title={isMicOn ? '关闭麦克风' : '开启空间语音'}
+                  aria-label={isMicOn ? '关闭麦克风' : '开启空间语音'}
                 >
-                  {videoState.queue.length}
-                </span>
-              )}
-            </button>
+                  {isMicOn ? (
+                    <Mic className="w-4.5 h-4.5 stroke-[2.6]" />
+                  ) : (
+                    <MicOff className="w-4.5 h-4.5 stroke-[2.4]" />
+                  )}
+                  {isBroadcasting && (
+                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#F97A42] border-2 border-white flex items-center justify-center">
+                      <Megaphone className="w-2.5 h-2.5 text-white" />
+                    </span>
+                  )}
+                </button>
+              </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setShowEmojiMenu(false);
-                setShowMoreMenu(false);
-                setShowAiModal(true);
-              }}
-              className={`h-9 px-2.5 sm:px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showAiModal
-                  ? 'bg-[#FF5A36] text-white'
-                  : 'bg-[#FF5A36]/10 text-[#FF5A36] hover:bg-[#FF5A36]/18'
-              }`}
-              title="打开 AI 影院导演台"
+              {/* Primary Hero Context Action Orb (60x60) */}
+              <div className="relative">
+                {cheerBadgeText && contextAction.id === 'cheer' && (
+                  <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full candy-btn-warm text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                    {cheerBadgeText}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={handlePrimaryActionOrb}
+                  className={`w-15 h-15 candy-action-orb ${contextActionBtnClass} cursor-pointer`}
+                  title={contextAction.label}
+                  aria-label={contextAction.label}
+                >
+                  {renderContextActionIcon()}
+                  <span className="text-[10px] font-extrabold leading-none mt-0.5">
+                    {contextAction.shortLabel}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* =================================================================
+              ZONE 4: Fixed Bottom 5-Tab Portrait Mobile Game Navigation Bar
+             ================================================================= */}
+          {hasEnteredRoom && !isTheaterFocused && (
+            <nav
+              aria-label="主功能导航"
+              className="absolute bottom-0 inset-x-0 z-30 candy-bottom-nav px-2 pt-1.5 pb-safe grid grid-cols-5 items-end"
             >
-              <Bot className="w-4 h-4" />
-              <span className="hidden sm:inline">AI 导演</span>
-            </button>
-
-            <div className="w-px h-5 bg-zinc-200 mx-0.5 shrink-0" />
-
-            {/* Group 3: Chat, Reactions & Overflow Tools */}
-            <button
-              type="button"
-              onClick={() => {
-                setShowEmojiMenu(false);
-                setShowMoreMenu(false);
-                setShowChatDrawer((v) => !v);
-              }}
-              className={`h-9 px-2.5 sm:px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                showChatDrawer ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
-              }`}
-              title="打开空间聊天室"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span className="hidden lg:inline">聊天</span>
-            </button>
-
-            <div className="relative">
+              {/* Tab 1: Space / Scene */}
               <button
                 type="button"
-                onClick={() => {
-                  setShowMoreMenu(false);
-                  setShowLinkMenu(false);
-                  setShowEmojiMenu((v) => !v);
-                }}
-                className={`h-9 px-2.5 sm:px-3 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  showEmojiMenu ? 'bg-zinc-900 text-white' : 'text-zinc-700 hover:bg-zinc-100'
+                onClick={() => openOrToggleSheet('scene')}
+                className={`h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeSheet === 'scene' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
                 }`}
-                title="发送表情互动"
               >
-                <Smile className="w-4 h-4" />
-                <span className="hidden lg:inline">表情</span>
+                <MapIcon className="w-5 h-5 stroke-[2.3]" />
+                <span className="text-[10px] font-extrabold leading-none">空间</span>
               </button>
 
-              {showEmojiMenu && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setShowEmojiMenu(false)} />
-                  <div className="absolute bottom-13 left-1/2 -translate-x-1/2 z-40 w-64 p-2.5 rounded-2xl bg-white border border-zinc-200 shadow-2xl grid grid-cols-4 gap-1">
-                    {activeReactions.map((r) => (
+              {/* Tab 2: Video Queue */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('queue')}
+                className={`relative h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeSheet === 'queue' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
+                }`}
+              >
+                <div className="relative">
+                  <ListVideo className="w-5 h-5 stroke-[2.3]" />
+                  {videoState.queue.length > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#2783FF] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center border border-white">
+                      {videoState.queue.length}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-extrabold leading-none">点播</span>
+              </button>
+
+              {/* Tab 3 (Center Elevated Featured Gem CTA): AI Director */}
+              <div className="flex flex-col items-center justify-end -mt-4">
+                <button
+                  type="button"
+                  onClick={() => openOrToggleSheet('ai')}
+                  className="w-13 h-13 rounded-[20px] candy-btn-next flex flex-col items-center justify-center gap-0.5 cursor-pointer"
+                  aria-label="AI 导演"
+                >
+                  <Bot className="w-5.5 h-5.5 stroke-[2.5]" />
+                  <span className="text-[9px] font-extrabold leading-none">AI导演</span>
+                </button>
+              </div>
+
+              {/* Tab 4: Chat */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('chat')}
+                className={`relative h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeSheet === 'chat' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
+                }`}
+              >
+                <div className="relative">
+                  <MessageCircle className="w-5 h-5 stroke-[2.3]" />
+                  {unreadChatCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#F97A42] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center border border-white">
+                      {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] font-extrabold leading-none">聊天</span>
+              </button>
+
+              {/* Tab 5: Wardrobe / Avatar */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('avatar')}
+                className={`h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeSheet === 'avatar' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
+                }`}
+              >
+                <div className="relative">
+                  <UserCog className="w-5 h-5 stroke-[2.3]" />
+                  <span
+                    className="absolute -bottom-0.5 -right-1 w-2.5 h-2.5 rounded-full border border-white"
+                    style={{ backgroundColor: avatar.hairColor }}
+                  />
+                </div>
+                <span className="text-[10px] font-extrabold leading-none">换装</span>
+              </button>
+            </nav>
+          )}
+
+          {/* =================================================================
+              In-Stage Toast Notification (Floating above bottom dock)
+             ================================================================= */}
+          {toastMsg && (
+            <div className="pointer-events-none absolute top-[62px] left-1/2 -translate-x-1/2 z-50 max-w-[88%] px-4 py-2 rounded-full candy-btn-next text-xs font-extrabold text-center truncate">
+              {toastMsg}
+            </div>
+          )}
+
+          {/* =================================================================
+              Portrait Mobile Bottom Sheets (Single Active Sheet Discipline)
+             ================================================================= */}
+
+          {/* Chat Bottom Sheet */}
+          {hasEnteredRoom && activeSheet === 'chat' && (
+            <MobileBottomSheet
+              title="空间聊天室"
+              subtitle="发消息互动，或直接粘贴视频链接自动点播"
+              icon={<MessageCircle className="w-4.5 h-4.5 text-white" />}
+              height="compact"
+              onClose={closeActiveSheet}
+              footer={
+                <form onSubmit={sendChatMessage} className="space-y-2">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {QUICK_CHAT_PRESETS.map((phrase) => (
                       <button
-                        key={`${r.emoji}-${r.label}`}
+                        key={phrase}
                         type="button"
-                        onClick={() => sendReaction(r.emoji, r.label)}
-                        className="p-2 rounded-xl hover:bg-zinc-100 flex flex-col items-center gap-0.5 transition-transform active:scale-90 cursor-pointer"
+                        onClick={() => {
+                          playTapSfx();
+                          handleSendChatText(phrase);
+                        }}
+                        className="px-2.5 py-1 rounded-full candy-btn-soft text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <span className="text-xl leading-none">{r.emoji}</span>
-                        <span className="text-[10px] text-zinc-500 truncate max-w-full mt-1">{r.label}</span>
+                        {phrase}
                       </button>
                     ))}
                   </div>
-                </>
-              )}
-            </div>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowEmojiMenu(false);
-                  setShowLinkMenu(false);
-                  setShowMoreMenu((v) => !v);
-                }}
-                className={`h-9 w-9 rounded-xl flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                  showMoreMenu ? 'bg-zinc-900 text-white' : 'text-zinc-600 hover:bg-zinc-100'
-                }`}
-                title="更多工具与房间设置"
-                aria-label="更多工具与房间设置"
-              >
-                <MoreHorizontal className="w-4 h-4" />
-              </button>
-
-              {showMoreMenu && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setShowMoreMenu(false)} />
-                  <div className="absolute bottom-13 right-0 z-40 w-56 p-1.5 rounded-2xl bg-white border border-zinc-200 shadow-2xl space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      maxLength={300}
+                      placeholder="发消息或贴视频链接…"
+                      className="flex-1 min-w-0 h-11 px-3.5 rounded-full candy-input text-xs font-medium"
+                    />
                     <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        setShowSceneModal(true);
-                      }}
-                      className="sm:hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                      type="submit"
+                      className="h-11 w-11 rounded-full candy-btn-start flex items-center justify-center shrink-0 cursor-pointer"
+                      aria-label="发送"
                     >
-                      <MapIcon className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>场景布置</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        handleToggleMini();
-                      }}
-                      className="md:hidden w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
-                    >
-                      <PictureInPicture2 className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>{isMiniPlayer ? '关闭小窗' : '打开小窗'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        setShowPixelStudio(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
-                    >
-                      <Palette className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>像素画板（自绘挂墙）</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        setShowDocsModal(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-700 hover:bg-zinc-100 cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-zinc-500" />
-                      <span>开发文档与插件</span>
+                      <Send className="w-4 h-4 stroke-[2.6]" />
                     </button>
                   </div>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Compact Floating Chat Panel（小窗在右下时，桌面端把面板挪到左边，避免遮挡画面） */}
-        {hasEnteredRoom && showChatDrawer && (
-          <div
-            className={`fixed bottom-20 z-30 w-[calc(100vw-24px)] max-w-xs bg-white/96 backdrop-blur-md rounded-2xl border border-zinc-200 shadow-2xl flex flex-col overflow-hidden ${
-              isMiniPlayer ? 'right-3 sm:right-auto sm:left-4' : 'right-3 sm:right-4'
-            }`}
-          >
-            <div className="px-4 py-2.5 border-b border-zinc-200 flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-900">空间聊天室</span>
-              <button
-                type="button"
-                onClick={() => setShowChatDrawer(false)}
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
-                aria-label="关闭聊天室"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-            <div className="h-60 overflow-y-auto p-3.5 space-y-2.5 text-xs">
-              {chatHistory.length === 0 && (
-                <div className="text-zinc-400 text-center py-8">打个招呼，或贴视频链接直接点播</div>
-              )}
-              {chatHistory.map((m) => (
-                <div key={m.id} className={m.isSystem ? 'text-zinc-400 text-[11px]' : 'text-zinc-800 leading-relaxed'}>
-                  {!m.isSystem && (
-                    <span className="font-semibold text-zinc-900 mr-1.5">{m.playerName}</span>
-                  )}
-                  <span>{m.text}</span>
-                </div>
-              ))}
-            </div>
-            <form onSubmit={sendChatMessage} className="p-2.5 border-t border-zinc-200 bg-[#F7F7F8] space-y-1.5">
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  maxLength={300}
-                  autoFocus
-                  placeholder="发消息或贴视频链接…"
-                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-zinc-200 text-xs focus:outline-none focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
-                />
-                <button
-                  type="submit"
-                  className="h-8 w-8 rounded-xl bg-[#FF5A36] text-white hover:bg-[#E84B28] flex items-center justify-center shrink-0 cursor-pointer"
-                  aria-label="发送"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                </button>
+                  {chatEnqueueing ? (
+                    <div className="px-1 text-[11px] text-[#2884F8] font-bold flex items-center gap-1.5">
+                      <Loader2 className="w-3 h-3 shrink-0 animate-spin" />
+                      <span className="truncate">正在解析链接并点播…</span>
+                    </div>
+                  ) : chatVideoLink ? (
+                    <div className="px-1 text-[11px] text-[#229EC9] font-bold flex items-center gap-1.5">
+                      <ListVideo className="w-3 h-3 shrink-0" />
+                      <span className="truncate">
+                        检测到视频链接 · 发送后自动入队
+                        {chatVideoLink.titleHint ? `「${chatVideoLink.titleHint}」` : ''}
+                      </span>
+                    </div>
+                  ) : null}
+                </form>
+              }
+            >
+              <div className="p-4 space-y-2.5 text-xs">
+                {chatHistory.length === 0 && (
+                  <div className="py-10 text-center rounded-3xl candy-surface text-[#6B85BE] font-semibold">
+                    打个招呼，或点下方快捷短语破冰吧！
+                  </div>
+                )}
+                {chatHistory.map((m) => (
+                  <div
+                    key={m.id}
+                    className={
+                      m.isSystem
+                        ? 'text-center text-[#7C95C9] text-[11px] py-0.5'
+                        : 'p-2.5 rounded-2xl candy-card text-[#204596] leading-relaxed'
+                    }
+                  >
+                    {!m.isSystem && (
+                      <span className="font-extrabold text-[#2B6CE0] mr-1.5">{m.playerName}</span>
+                    )}
+                    <span>{m.text}</span>
+                  </div>
+                ))}
               </div>
-              {chatEnqueueing ? (
-                <div className="px-1 text-[11px] text-[#FF5A36] flex items-center gap-1.5 leading-tight">
-                  <Loader2 className="w-3 h-3 shrink-0 animate-spin" />
-                  <span className="truncate">正在解析链接并点播…</span>
+            </MobileBottomSheet>
+          )}
+
+          {/* Room & Connection Bottom Sheet */}
+          {hasEnteredRoom && activeSheet === 'room' && (
+            <MobileBottomSheet
+              title={`房间 #${roomId}`}
+              subtitle={`${currentMapTheme.name} · 在线 ${Math.max(1, players.length)} 人 · ${connectionLabel}`}
+              icon={<Radio className="w-4.5 h-4.5 text-white" />}
+              height="compact"
+              onClose={closeActiveSheet}
+              footer={
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playActionSfx();
+                      copyInviteLink();
+                    }}
+                    className="h-11 rounded-full candy-btn-start text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedLink ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
+                    <span>{copiedLink ? '已复制链接' : '邀请好友'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSfx();
+                      closeActiveSheet();
+                      handleToggleConnection();
+                    }}
+                    className={`h-11 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      manuallyDisconnected ? 'candy-btn-mint' : 'candy-btn-warm'
+                    }`}
+                  >
+                    {manuallyDisconnected ? (
+                      <RefreshCw className="w-4 h-4" />
+                    ) : (
+                      <Power className="w-4 h-4" />
+                    )}
+                    <span>{manuallyDisconnected ? '重新连接' : '断开连接'}</span>
+                  </button>
                 </div>
-              ) : chatVideoLink ? (
-                <div className="px-1 text-[11px] text-[#FF5A36] flex items-center gap-1.5 leading-tight">
-                  <ListVideo className="w-3 h-3 shrink-0" />
-                  <span className="truncate">
-                    检测到视频链接 · 发送后自动入队
-                    {chatVideoLink.titleHint ? `「${chatVideoLink.titleHint}」` : ''}
+              }
+            >
+              <div className="p-4 space-y-3">
+                <div className="p-3 rounded-2xl candy-surface flex items-center justify-between text-xs">
+                  <span className="font-bold text-[#3D64BC]">空间语音状态</span>
+                  <span className={isBroadcasting ? 'text-[#E8662B] font-extrabold' : 'text-[#1F50BA] font-bold'}>
+                    {isBroadcasting
+                      ? '舞台全员广播中'
+                      : inStageZone
+                        ? '舞台区 · 可一键广播'
+                        : `附近声场 ${nearbyCount} 人`}
                   </span>
                 </div>
-              ) : null}
-            </form>
-          </div>
-        )}
 
-        {/* Toast Notification (Bottom-Right above zoom rail, never at top) */}
-        {toastMsg && (
-          <div className="fixed bottom-20 right-4 z-50 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-medium shadow-xl">
-            {toastMsg}
-          </div>
-        )}
-      </main>
+                {/* Online Partners Roster */}
+                <div className="space-y-1.5">
+                  <div className="text-xs font-extrabold text-[#1E4CB6] px-1">
+                    房间在线伙伴 ({Math.max(1, players.length)})
+                  </div>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {(players.length > 0
+                      ? players
+                      : [
+                          {
+                            id: localPlayerId || 'self',
+                            name: playerName,
+                            x: currentMapTheme.spawnPoint.x,
+                            y: currentMapTheme.spawnPoint.y,
+                            avatar,
+                            isSitting: hudContext.isSitting,
+                          },
+                        ]
+                    ).map((p) => {
+                      const isMe = p.id === localPlayerId || p.id === 'self';
+                      return (
+                        <div
+                          key={p.id}
+                          className="px-3 py-2 rounded-2xl candy-card flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-7 h-7 rounded-full border-2 border-white shadow-xs shrink-0 flex items-center justify-center text-white text-[11px] font-extrabold"
+                              style={{ backgroundColor: p.avatar?.hairColor || '#4B82F6' }}
+                            >
+                              {p.name.slice(0, 1)}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-extrabold text-[#1F4FB6] truncate">
+                                {p.name} {isMe ? '(我)' : ''}
+                              </div>
+                              <div className="text-[10px] font-semibold text-[#617DBB]">
+                                {p.isSitting ? '正在沙发观影' : '空间漫步中'}
+                              </div>
+                            </div>
+                          </div>
+                          {!isMe && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playActionSfx();
+                                canvasControlRef.current?.walkTo(p.x, p.y + 36);
+                                closeActiveSheet();
+                                showToast(`正在走向「${p.name}」…`);
+                              }}
+                              className="h-7 px-2.5 rounded-full candy-btn-soft text-[10px] font-extrabold shrink-0 cursor-pointer"
+                            >
+                              走近TA
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
 
-      {/* Modals & Drawers */}
-      <PixelArtStudio
-        open={showPixelStudio}
-        onClose={() => setShowPixelStudio(false)}
-        onHang={handleHangArt}
-      />
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-[#1E4CB6] px-1">联机传输模式</div>
+                  {(
+                    [
+                      {
+                        id: 'direct' as const,
+                        title: '直连（P2P）',
+                        desc: '房主直连低延迟，失败自动回落云端',
+                      },
+                      {
+                        id: 'cloud' as const,
+                        title: '云端中继',
+                        desc: '统一走云端服务器，稳定不受网络限制',
+                      },
+                    ]
+                  ).map((opt) => {
+                    const active =
+                      !manuallyDisconnected &&
+                      (opt.id === 'direct'
+                        ? linkMode === 'direct' || linkMode === 'connecting'
+                        : linkMode === 'cloud' || linkMode === 'off');
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={!isRoomHost || manuallyDisconnected}
+                        onClick={() => {
+                          if (!isRoomHost || manuallyDisconnected) return;
+                          playTapSfx();
+                          closeActiveSheet();
+                          linkSwitchRef.current?.(opt.id);
+                        }}
+                        className={`flex w-full items-start gap-2.5 rounded-2xl px-3.5 py-2.5 text-left ${
+                          active
+                            ? 'candy-card-active'
+                            : isRoomHost && !manuallyDisconnected
+                              ? 'candy-card cursor-pointer'
+                              : 'candy-card opacity-55 cursor-not-allowed'
+                        }`}
+                      >
+                        <span
+                          className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full border-2 flex items-center justify-center ${
+                            active ? 'border-white bg-white' : 'border-[#9AB5EC] bg-white'
+                          }`}
+                        >
+                          {active && <span className="w-1.5 h-1.5 rounded-full bg-[#249EE0]" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className={`block text-xs font-extrabold ${active ? 'text-white' : 'text-[#1F4FB6]'}`}>
+                            {opt.title}
+                          </span>
+                          <span className={`block text-[11px] mt-0.5 ${active ? 'text-white/90' : 'text-[#617DBB]'}`}>
+                            {opt.desc}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
 
-      <AiDirectorModal
-        isOpen={showAiModal}
-        onClose={() => setShowAiModal(false)}
-        videoState={videoState}
-        onVideoControl={handleVideoControl}
-        onSkipNext={handleSkipNext}
-        onEnqueueUrl={handleEnqueueUrl}
-        showToast={showToast}
-      />
+                  {!isRoomHost && !manuallyDisconnected && linkMode === 'cloud' && p2pHostRef.current && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActiveSheet();
+                        p2pRetryRef.current?.();
+                      }}
+                      className="w-full h-10 rounded-full candy-btn-soft text-xs font-extrabold cursor-pointer"
+                    >
+                      重试直连房主
+                    </button>
+                  )}
+                </div>
+              </div>
+            </MobileBottomSheet>
+          )}
 
-      <AvatarEditorModal
-        isOpen={showAvatarModal}
-        isInitialLobby={!hasEnteredRoom}
-        name={playerName}
-        avatar={avatar}
-        roomId={roomId}
-        pluginParts={activeAvatarParts}
-        onChangeName={setPlayerName}
-        onChangeRoomId={setRoomId}
-        onChangeAvatar={setAvatar}
-        onSaveAndEnter={handleSaveAvatarAndEnter}
-        onClose={() => setShowAvatarModal(false)}
-      />
+          {/* Settings Bottom Sheet */}
+          {hasEnteredRoom && activeSheet === 'settings' && (
+            <MobileSettingsSheet
+              sfxEnabled={sfxEnabledState}
+              onToggleSfx={(next) => {
+                setSfxEnabled(next);
+                setSfxEnabledState(next);
+              }}
+              showJoystick={showJoystick}
+              onToggleJoystick={(next) => {
+                setShowJoystick(next);
+                localStorage.setItem('koko_show_joystick', next ? '1' : '0');
+              }}
+              showChatTicker={showChatTicker}
+              onToggleChatTicker={(next) => {
+                setShowChatTicker(next);
+                localStorage.setItem('koko_show_chat_ticker', next ? '1' : '0');
+              }}
+              isBroadcasting={isBroadcasting}
+              inStageZone={inStageZone}
+              onToggleBroadcast={() => void toggleBroadcast()}
+              zoom={hudContext.zoom}
+              onZoomIn={() => canvasControlRef.current?.zoomIn()}
+              onZoomOut={() => canvasControlRef.current?.zoomOut()}
+              onZoomReset={() => canvasControlRef.current?.resetZoom()}
+              isWideDesktop={isWideDesktop}
+              onToggleWideDesktop={() => setIsWideDesktop((v) => !v)}
+              onClose={closeActiveSheet}
+            />
+          )}
 
-      <VideoQueueDrawer
-        isOpen={showQueueDrawer}
-        videoState={videoState}
-        canSkip={canSkipVideo}
-        skipStepSec={skipStepSec}
-        autoSkipOutroSec={autoSkipOutroSec}
-        history={watchHistory}
-        onChangeSkipStepSec={handleChangeSkipStepSec}
-        onChangeAutoSkipOutroSec={handleChangeAutoSkipOutroSec}
-        onSkipCurrent={handleSkipNext}
-        onJumpToItem={handleJumpToItem}
-        onClose={() => setShowQueueDrawer(false)}
-        onOpenAi={() => {
-          setShowQueueDrawer(false);
-          setShowAiModal(true);
-        }}
-        onEnqueueUrl={handleEnqueueUrl}
-        onRemoveFromQueue={handleRemoveFromQueue}
-        onReplayHistory={(item) => handleEnqueueUrl(item.url, item.title, item)}
-        onRemoveHistory={handleRemoveHistory}
-        onClearHistory={handleClearHistory}
-      />
+          {/* Feature Bottom Sheets & Initial Title/Character Studio */}
+          <PixelArtStudio
+            open={activeSheet === 'pixel'}
+            onClose={closeActiveSheet}
+            onHang={handleHangArt}
+          />
 
-      <SceneEditorModal
-        isOpen={showSceneModal}
-        maps={allMaps}
-        currentMapId={mapId}
-        savedScenes={savedScenes}
-        isEditingOnCanvas={isEditingScene}
-        selectedBrush={selectedBrush}
-        onClose={() => setShowSceneModal(false)}
-        onSelectMap={handleSelectMap}
-        onToggleCanvasEditMode={setIsEditingScene}
-        onSelectBrush={setSelectedBrush}
-        onResetFurniture={handleResetFurniture}
-        onSaveSceneLocal={handleSaveSceneLocal}
-        onLoadLocalScene={handleLoadLocalScene}
-        onDeleteLocalScene={handleDeleteLocalScene}
-        onOpenPixelStudio={() => setShowPixelStudio(true)}
-      />
+          <AiDirectorModal
+            isOpen={activeSheet === 'ai'}
+            onClose={closeActiveSheet}
+            videoState={videoState}
+            onVideoControl={handleVideoControl}
+            onSkipNext={handleSkipNext}
+            onEnqueueUrl={handleEnqueueUrl}
+            showToast={showToast}
+          />
 
-      <DeveloperDocsModal
-        isOpen={showDocsModal}
-        plugins={allPlugins}
-        onTogglePlugin={(pid) => pluginRegistry.toggle(pid)}
-        onClose={() => setShowDocsModal(false)}
-      />
+          <AvatarEditorModal
+            isOpen={showAvatarModal || activeSheet === 'avatar'}
+            isInitialLobby={!hasEnteredRoom}
+            name={playerName}
+            avatar={avatar}
+            roomId={roomId}
+            pluginParts={activeAvatarParts}
+            onChangeName={setPlayerName}
+            onChangeRoomId={setRoomId}
+            onChangeAvatar={setAvatar}
+            onSaveAndEnter={handleSaveAvatarAndEnter}
+            onClose={() => {
+              setShowAvatarModal(false);
+              setActiveSheet(null);
+            }}
+          />
+
+          <VideoQueueDrawer
+            isOpen={activeSheet === 'queue'}
+            videoState={videoState}
+            canSkip={canSkipVideo}
+            skipStepSec={skipStepSec}
+            autoSkipOutroSec={autoSkipOutroSec}
+            history={watchHistory}
+            onChangeSkipStepSec={handleChangeSkipStepSec}
+            onChangeAutoSkipOutroSec={handleChangeAutoSkipOutroSec}
+            onSkipCurrent={handleSkipNext}
+            onJumpToItem={handleJumpToItem}
+            onClose={closeActiveSheet}
+            onOpenAi={() => setActiveSheet('ai')}
+            onEnqueueUrl={handleEnqueueUrl}
+            onRemoveFromQueue={handleRemoveFromQueue}
+            onReplayHistory={(item) => handleEnqueueUrl(item.url, item.title, item)}
+            onRemoveHistory={handleRemoveHistory}
+            onClearHistory={handleClearHistory}
+          />
+
+          <SceneEditorModal
+            isOpen={activeSheet === 'scene'}
+            maps={allMaps}
+            currentMapId={mapId}
+            savedScenes={savedScenes}
+            isEditingOnCanvas={isEditingScene}
+            selectedBrush={selectedBrush}
+            onClose={closeActiveSheet}
+            onSelectMap={handleSelectMap}
+            onToggleCanvasEditMode={setIsEditingScene}
+            onSelectBrush={setSelectedBrush}
+            onResetFurniture={handleResetFurniture}
+            onSaveSceneLocal={handleSaveSceneLocal}
+            onLoadLocalScene={handleLoadLocalScene}
+            onDeleteLocalScene={handleDeleteLocalScene}
+            onOpenPixelStudio={() => setActiveSheet('pixel')}
+          />
+
+          <DeveloperDocsModal
+            isOpen={activeSheet === 'docs'}
+            plugins={allPlugins}
+            onTogglePlugin={(pid) => pluginRegistry.toggle(pid)}
+            onClose={closeActiveSheet}
+          />
+        </main>
+      </div>
     </div>
   );
 }
+

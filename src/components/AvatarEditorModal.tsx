@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Dices, Check, X, RotateCcw, Upload } from 'lucide-react';
+import { Dices, Check, X, RotateCcw, Upload, Sparkles, UserCog } from 'lucide-react';
 import { AvatarConfig, AvatarPartPluginItem, CustomAvatarLayers } from '../types/metaverse';
 import { DEFAULT_AVATAR, HAIR_PALETTE, OUTFIT_PALETTE, SKIN_PALETTE } from '../data/maps';
 import { AvatarPreviewCanvas, type PreviewPoseMode } from './AvatarPreviewCanvas';
+import { MobileBottomSheet } from './MobileBottomSheet';
+import { playTapSfx, playActionSfx } from '../lib/mobileGameSfx';
 
 interface AvatarEditorModalProps {
   isOpen: boolean;
@@ -19,48 +21,12 @@ interface AvatarEditorModalProps {
 }
 
 const THEME_PRESETS = [
-  {
-    id: 'default',
-    label: '原版潮流',
-    hairStyle: 'bob',
-    eyeStyle: 'rainbow',
-    outfitStyle: 'pleated',
-  },
-  {
-    id: 'sailor',
-    label: '学院水手',
-    hairStyle: 'sailor',
-    eyeStyle: 'sailor',
-    outfitStyle: 'sailor',
-  },
-  {
-    id: 'explorer',
-    label: '探险家',
-    hairStyle: 'explorer',
-    eyeStyle: 'explorer',
-    outfitStyle: 'explorer',
-  },
-  {
-    id: 'punk',
-    label: '朋克机车',
-    hairStyle: 'punk',
-    eyeStyle: 'punk',
-    outfitStyle: 'punk',
-  },
-  {
-    id: 'wuxia',
-    label: '古风侠客',
-    hairStyle: 'wuxia',
-    eyeStyle: 'punkGrin',
-    outfitStyle: 'wuxia',
-  },
-  {
-    id: 'sakura',
-    label: '樱粉和风',
-    hairStyle: 'sakura',
-    eyeStyle: 'sakura',
-    outfitStyle: 'sakura',
-  },
+  { id: 'default', label: '原版潮流', hairStyle: 'bob', eyeStyle: 'rainbow', outfitStyle: 'pleated', thumb: '/assets/avatar-parts/user-layers/body/front_idle_0.png' },
+  { id: 'sailor', label: '学院水手', hairStyle: 'sailor', eyeStyle: 'sailor', outfitStyle: 'sailor', thumb: '/assets/avatar-parts/packs/sailor/body/front_idle_0.png' },
+  { id: 'explorer', label: '探险家', hairStyle: 'explorer', eyeStyle: 'explorer', outfitStyle: 'explorer', thumb: '/assets/avatar-parts/packs/explorer/body/front_idle_0.png' },
+  { id: 'punk', label: '朋克机车', hairStyle: 'punk', eyeStyle: 'punk', outfitStyle: 'punk', thumb: '/assets/avatar-parts/packs/punk/body/front_idle_0.png' },
+  { id: 'wuxia', label: '古风侠客', hairStyle: 'wuxia', eyeStyle: 'punkGrin', outfitStyle: 'wuxia', thumb: '/assets/avatar-parts/packs/wuxia/body/front_idle_0.png' },
+  { id: 'sakura', label: '樱粉和风', hairStyle: 'sakura', eyeStyle: 'sakura', outfitStyle: 'sakura', thumb: '/assets/avatar-parts/packs/sakura/body/front_idle_0.png' },
 ];
 
 const HAIR_OPTIONS = [
@@ -98,16 +64,16 @@ const OUTFIT_OPTIONS = [
 ];
 
 const CUSTOM_LAYER_SLOTS: Array<{ key: keyof CustomAvatarLayers; label: string }> = [
-  { key: 'body', label: '服装身体' },
-  { key: 'head', label: '头部五官' },
-  { key: 'hairCap', label: '发型帽子' },
+  { key: 'body', label: '服装' },
+  { key: 'head', label: '五官' },
+  { key: 'hairCap', label: '发型' },
 ];
 
 const DIR_OPTIONS: Array<{ id: 'down' | 'left' | 'right' | 'up'; label: string }> = [
-  { id: 'down', label: '正面' },
-  { id: 'left', label: '左侧' },
-  { id: 'right', label: '右侧' },
-  { id: 'up', label: '背面' },
+  { id: 'down', label: '正' },
+  { id: 'left', label: '左' },
+  { id: 'right', label: '右' },
+  { id: 'up', label: '背' },
 ];
 
 const POSE_OPTIONS: Array<{ id: PreviewPoseMode; label: string }> = [
@@ -115,6 +81,8 @@ const POSE_OPTIONS: Array<{ id: PreviewPoseMode; label: string }> = [
   { id: 'walk', label: '行走' },
   { id: 'carry', label: '举起' },
 ];
+
+type WardrobeTab = 'preset' | 'hair' | 'eyes' | 'outfit';
 
 export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
   isOpen,
@@ -131,6 +99,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 }) => {
   const [previewDir, setPreviewDir] = useState<'down' | 'left' | 'right' | 'up'>('down');
   const [previewMode, setPreviewMode] = useState<PreviewPoseMode>('idle');
+  const [activeTab, setActiveTab] = useState<WardrobeTab>('preset');
   const uploadSlotRef = useRef<keyof CustomAvatarLayers>('body');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -140,19 +109,9 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
     setPreviewMode('idle');
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen || isInitialLobby || !onClose) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, isInitialLobby, onClose]);
-
   if (!isOpen) return null;
 
-  const pluginHairCount = pluginParts.filter((p) => p.category === 'hairStyle').length;
-  void pluginHairCount;
+  void pluginParts;
 
   const triggerCustomLayerUpload = (slot: keyof CustomAvatarLayers) => {
     uploadSlotRef.current = slot;
@@ -188,6 +147,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
   };
 
   const applyThemePreset = (preset: (typeof THEME_PRESETS)[number]) => {
+    playTapSfx();
     onChangeAvatar({
       ...DEFAULT_AVATAR,
       hairStyle: preset.hairStyle,
@@ -198,6 +158,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
   };
 
   const randomizeAvatar = () => {
+    playActionSfx();
     const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
     onChangeAvatar({
       skinColor: pick(SKIN_PALETTE),
@@ -212,433 +173,568 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
   };
 
   const resetDefaultAvatar = () => {
+    playTapSfx();
     onChangeAvatar({ ...DEFAULT_AVATAR, customLayers: undefined });
     setPreviewDir('down');
     setPreviewMode('idle');
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-zinc-950/55 backdrop-blur-sm overflow-y-auto">
-      <div className="w-full max-w-4xl bg-white rounded-3xl border border-zinc-200 shadow-2xl overflow-hidden flex flex-col md:flex-row my-auto">
-        {/* Left Preview Studio Column */}
-        <div className="md:w-80 bg-[#F4F5F7] p-5 sm:p-6 flex flex-col items-center justify-between border-b md:border-b-0 md:border-r border-zinc-200 gap-4">
-          <div className="w-full flex items-center justify-between">
-            <span className="font-display font-bold text-lg tracking-tight text-zinc-900 whitespace-nowrap">
-              KokoSpace
+  const wardrobeBody = (
+    <div className="space-y-3">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/png,image/webp,image/jpeg"
+        onChange={handleCustomLayerFile}
+        className="hidden"
+      />
+
+      {/* Nickname & Room */}
+      <div className={`grid gap-2 ${isInitialLobby ? 'grid-cols-[1.25fr_0.9fr]' : 'grid-cols-1'}`}>
+        <input
+          type="text"
+          maxLength={24}
+          value={name}
+          onChange={(e) => onChangeName(e.target.value)}
+          placeholder="输入玩家昵称"
+          aria-label="玩家昵称"
+          className="w-full h-10 px-3.5 rounded-full candy-input text-xs font-bold"
+        />
+        {isInitialLobby && (
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-mono font-extrabold text-[#6F8EC9]">
+              #
             </span>
-            {!isInitialLobby && onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="md:hidden p-2 rounded-lg text-zinc-500 hover:bg-zinc-200/70 cursor-pointer"
-                aria-label="关闭"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+            <input
+              type="text"
+              maxLength={32}
+              value={roomId}
+              onChange={(e) => onChangeRoomId(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
+              placeholder="lobby"
+              aria-label="房间号"
+              className="w-full h-10 pl-6 pr-3 rounded-full candy-input text-xs font-mono font-bold"
+            />
+          </div>
+        )}
+      </div>
+
+      {/* 4-Tab Wardrobe Bar */}
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-full candy-tab-track">
+        {(
+          [
+            { id: 'preset', label: '套装' },
+            { id: 'hair', label: '发型' },
+            { id: 'eyes', label: '五官' },
+            { id: 'outfit', label: '穿搭' },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => {
+              playTapSfx();
+              setActiveTab(t.id);
+            }}
+            className={`py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+              activeTab === t.id ? 'candy-tab-active' : 'text-[#3968C6]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      {activeTab === 'preset' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            {THEME_PRESETS.map((preset) => {
+              const isActive =
+                !avatar.customLayers &&
+                avatar.hairStyle === preset.hairStyle &&
+                avatar.eyeStyle === preset.eyeStyle &&
+                avatar.outfitStyle === preset.outfitStyle;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyThemePreset(preset)}
+                  className={`flex flex-col items-center gap-1 py-2 px-1.5 rounded-2xl text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                    isActive ? 'candy-card-active' : 'candy-card'
+                  }`}
+                >
+                  <span className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/95 shadow-inner">
+                    <img
+                      src={preset.thumb}
+                      alt={preset.label}
+                      referrerPolicy="no-referrer"
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  </span>
+                  <span className="truncate max-w-full">{preset.label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="w-full flex flex-col items-center gap-3">
-            {/* High-precision Chibi Studio Stage */}
-            <div
-              data-testid="avatar-preview-stage"
-              className="w-48 h-48 rounded-2xl bg-white border border-zinc-200/90 shadow-sm overflow-hidden flex items-center justify-center"
-            >
-              <AvatarPreviewCanvas
-                avatar={avatar}
-                name={name}
-                size={188}
-                dir={previewDir}
-                previewMode={previewMode}
-                showStudioBackdrop
-              />
+          <div className="p-3 rounded-2xl candy-surface space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">肤色</span>
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                {SKIN_PALETTE.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      playTapSfx();
+                      onChangeAvatar({ ...avatar, skinColor: c });
+                    }}
+                    style={{ backgroundColor: c }}
+                    className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
+                      avatar.skinColor.toUpperCase() === c.toUpperCase()
+                        ? 'border-white scale-115 ring-2 ring-[#2B82FF]'
+                        : 'border-white/90'
+                    }`}
+                    aria-label={`肤色 ${c}`}
+                  />
+                ))}
+              </div>
             </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">发色</span>
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                {HAIR_PALETTE.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      playTapSfx();
+                      onChangeAvatar({ ...avatar, hairColor: c });
+                    }}
+                    style={{ backgroundColor: c }}
+                    className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
+                      avatar.hairColor.toUpperCase() === c.toUpperCase()
+                        ? 'border-white scale-115 ring-2 ring-[#2B82FF]'
+                        : 'border-white/90'
+                    }`}
+                    aria-label={`发色 ${c}`}
+                  />
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">衣色</span>
+              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                {OUTFIT_PALETTE.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => {
+                      playTapSfx();
+                      onChangeAvatar({ ...avatar, outfitColor: c });
+                    }}
+                    style={{ backgroundColor: c }}
+                    className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
+                      avatar.outfitColor.toUpperCase() === c.toUpperCase()
+                        ? 'border-white scale-115 ring-2 ring-[#2B82FF]'
+                        : 'border-white/90'
+                    }`}
+                    aria-label={`衣色 ${c}`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
-            {/* 4-Direction Turn Controls */}
-            <div className="w-full max-w-[232px] grid grid-cols-4 gap-1 p-1 bg-zinc-200/70 rounded-xl">
+      {activeTab === 'hair' && (
+        <div className="grid grid-cols-4 gap-2">
+          {HAIR_OPTIONS.map((opt) => {
+            const active = !avatar.customLayers?.hairCap && avatar.hairStyle === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  playTapSfx();
+                  onChangeAvatar({
+                    ...avatar,
+                    hairStyle: opt.id,
+                    customLayers: avatar.customLayers ? { ...avatar.customLayers, hairCap: undefined } : undefined,
+                  });
+                }}
+                className={`flex flex-col items-center gap-1 py-2 px-1 rounded-2xl text-[10px] font-bold cursor-pointer ${
+                  active ? 'candy-card-active' : 'candy-card'
+                }`}
+              >
+                <span className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/95 shadow-inner">
+                  <img src={opt.thumb} alt={opt.label} referrerPolicy="no-referrer" className="max-w-full max-h-full object-contain" />
+                </span>
+                <span className="truncate max-w-full">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === 'eyes' && (
+        <div className="grid grid-cols-4 gap-2">
+          {EYE_OPTIONS.map((opt) => {
+            const active = !avatar.customLayers?.head && avatar.eyeStyle === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => {
+                  playTapSfx();
+                  onChangeAvatar({
+                    ...avatar,
+                    eyeStyle: opt.id,
+                    customLayers: avatar.customLayers ? { ...avatar.customLayers, head: undefined } : undefined,
+                  });
+                }}
+                className={`flex flex-col items-center gap-1 py-1.5 px-1 rounded-2xl text-[10px] font-bold cursor-pointer ${
+                  active ? 'candy-card-active' : 'candy-card'
+                }`}
+              >
+                <span className="w-10 h-8 flex items-center justify-center rounded-xl bg-[#FFF3EB] shadow-inner">
+                  <img src={opt.thumb} alt={opt.label} referrerPolicy="no-referrer" className="max-w-[92%] max-h-[90%] object-contain" />
+                </span>
+                <span className="truncate max-w-full">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === 'outfit' && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl candy-surface">
+            <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">配色</span>
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              {OUTFIT_PALETTE.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    onChangeAvatar({ ...avatar, outfitColor: c });
+                  }}
+                  style={{ backgroundColor: c }}
+                  className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
+                    avatar.outfitColor.toUpperCase() === c.toUpperCase()
+                      ? 'border-white scale-115 ring-2 ring-[#2B82FF]'
+                      : 'border-white/90'
+                  }`}
+                  aria-label={`服饰颜色 ${c}`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {OUTFIT_OPTIONS.map((opt) => {
+              const active = !avatar.customLayers?.body && avatar.outfitStyle === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    onChangeAvatar({
+                      ...avatar,
+                      outfitStyle: opt.id,
+                      customLayers: avatar.customLayers ? { ...avatar.customLayers, body: undefined } : undefined,
+                    });
+                  }}
+                  className={`flex flex-col items-center gap-1 py-2 px-1.5 rounded-2xl text-[10px] font-bold cursor-pointer ${
+                    active ? 'candy-card-active' : 'candy-card'
+                  }`}
+                >
+                  <span className="w-10 h-10 flex items-center justify-center rounded-xl bg-white/95 shadow-inner">
+                    <img src={opt.thumb} alt={opt.label} referrerPolicy="no-referrer" className="max-w-full max-h-full object-contain" />
+                  </span>
+                  <span className="truncate max-w-full">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-2.5 rounded-2xl candy-surface">
+            <div className="text-[10px] font-bold text-[#4D6DB5] mb-1.5">自定义 PNG 替换图层</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {CUSTOM_LAYER_SLOTS.map((slot) => {
+                const hasCustom = Boolean(avatar.customLayers?.[slot.key]);
+                return (
+                  <div key={slot.key} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => triggerCustomLayerUpload(slot.key)}
+                      className={`flex-1 h-8 inline-flex items-center justify-center gap-1 px-2 rounded-full text-[10px] font-bold cursor-pointer ${
+                        hasCustom ? 'candy-btn-warm' : 'candy-btn-soft'
+                      }`}
+                    >
+                      <Upload className="w-3 h-3 shrink-0" />
+                      <span>{hasCustom ? `已换${slot.label}` : `换${slot.label}`}</span>
+                    </button>
+                    {hasCustom && (
+                      <button
+                        type="button"
+                        onClick={() => clearCustomLayer(slot.key)}
+                        aria-label={`还原${slot.label}`}
+                        className="w-7 h-7 candy-icon-btn flex items-center justify-center cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  // =========================================================================
+  // Portrait Mobile Game Initial Title + Character Studio
+  // =========================================================================
+  if (isInitialLobby) {
+    return (
+      <div className="absolute inset-0 z-50 candy-sky-bg flex flex-col overflow-hidden">
+        {/* Top Game Title Crest & Quick Utility Pebbles */}
+        <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <svg viewBox="0 0 36 36" className="w-9 h-9 candy-star-glow shrink-0" aria-hidden="true">
+              <defs>
+                <linearGradient id="kokoLogoGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#2783FF" />
+                  <stop offset="55%" stopColor="#25AEE2" />
+                  <stop offset="100%" stopColor="#2BCBA4" />
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="32" height="32" rx="11" fill="url(#kokoLogoGrad)" stroke="#FFFFFF" strokeWidth="3" />
+              <path
+                d="M18 8.2l2.45 5.1 5.6.82-4.05 3.95.95 5.58L18 21.02l-4.95 2.63.95-5.58-4.05-3.95 5.6-.82L18 8.2z"
+                fill="#FFD147"
+                stroke="#FFFFFF"
+                strokeWidth="1.2"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <div>
+              <h1 className="font-display text-lg font-extrabold tracking-tight text-[#1A49B2] leading-none">
+                KokoSpace
+              </h1>
+              <p className="text-[11px] font-bold text-[#5274BE] mt-0.5">Q 版多人共看影院</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={randomizeAvatar}
+              className="w-10 h-10 candy-icon-btn flex items-center justify-center cursor-pointer"
+              title="随机搭配"
+              aria-label="随机搭配"
+            >
+              <Dices className="w-4.5 h-4.5 stroke-[2.5]" />
+            </button>
+            <button
+              type="button"
+              onClick={resetDefaultAvatar}
+              className="w-10 h-10 candy-icon-btn flex items-center justify-center cursor-pointer"
+              title="恢复默认"
+              aria-label="恢复默认"
+            >
+              <RotateCcw className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          </div>
+        </div>
+
+        {/* Hero Avatar Showcase Pedestal */}
+        <div className="px-4 py-2 flex flex-col items-center gap-2.5 shrink-0">
+          <div
+            data-testid="avatar-preview-stage"
+            className="w-[188px] h-[188px] rounded-[32px] bg-white border-[4px] border-white shadow-[0_0_0_1.5px_rgba(173,195,246,0.85),0_7px_0_#B7C8F3,0_16px_28px_rgba(64,94,178,0.22)] overflow-hidden flex items-center justify-center"
+          >
+            <AvatarPreviewCanvas
+              avatar={avatar}
+              name={name}
+              size={184}
+              dir={previewDir}
+              previewMode={previewMode}
+              showStudioBackdrop
+            />
+          </div>
+
+          {/* Compact Turn & Pose Strip */}
+          <div className="w-full max-w-[330px] flex items-center gap-2">
+            <div className="flex-1 grid grid-cols-4 gap-0.5 p-0.5 candy-tab-track rounded-full">
               {DIR_OPTIONS.map((d) => (
                 <button
                   key={d.id}
                   type="button"
-                  onClick={() => setPreviewDir(d.id)}
-                  className={`py-1.5 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    previewDir === d.id
-                      ? 'bg-white text-zinc-900 shadow-xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
+                  onClick={() => {
+                    playTapSfx();
+                    setPreviewDir(d.id);
+                  }}
+                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    previewDir === d.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
                   }`}
                 >
                   {d.label}
                 </button>
               ))}
             </div>
-
-            {/* Pose Preview Controls */}
-            <div className="w-full max-w-[232px] grid grid-cols-3 gap-1 p-1 bg-zinc-200/70 rounded-xl">
+            <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 candy-tab-track rounded-full">
               {POSE_OPTIONS.map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setPreviewMode(m.id)}
-                  className={`py-1.5 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    previewMode === m.id
-                      ? 'bg-white text-zinc-900 shadow-xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
+                  onClick={() => {
+                    playTapSfx();
+                    setPreviewMode(m.id);
+                  }}
+                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    previewMode === m.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
                   }`}
                 >
                   {m.label}
                 </button>
               ))}
             </div>
-
-            {/* Quick Shuffle / Default Reset */}
-            <div className="w-full max-w-[232px] grid grid-cols-2 gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={randomizeAvatar}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-100 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <Dices className="w-3.5 h-3.5 shrink-0" />
-                <span>随机搭配</span>
-              </button>
-              <button
-                type="button"
-                onClick={resetDefaultAvatar}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-700 bg-white border border-zinc-200 hover:bg-zinc-100 transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                <span>默认形象</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="w-full pt-3 border-t border-zinc-200/80">
-            <p className="text-[11px] text-zinc-500 leading-relaxed">
-              形象与昵称保存在当前设备中，下次打开自动恢复，无需登录任何账号。
-            </p>
           </div>
         </div>
 
-        {/* Right Controls Column */}
-        <div className="flex-1 flex flex-col max-h-[86vh] overflow-hidden">
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 pb-3">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="font-display text-xl font-bold text-zinc-900">
-                  {isInitialLobby ? '定制你的 Q 版虚拟化身' : '编辑形象与昵称'}
-                </h2>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  3 层可替换 PNG 拆分层（服装身体 · 头部五官 · 发型帽子）
-                </p>
-              </div>
-              {!isInitialLobby && onClose && (
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="hidden md:flex p-2 rounded-xl text-zinc-500 hover:bg-zinc-100 cursor-pointer"
-                  aria-label="关闭窗口"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            {/* Name & Room */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">玩家昵称</label>
-                <input
-                  type="text"
-                  maxLength={24}
-                  value={name}
-                  onChange={(e) => onChangeName(e.target.value)}
-                  placeholder="输入你的昵称"
-                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF5A36]/40"
-                />
-              </div>
-              {isInitialLobby && (
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 mb-1">房间号（同房即联机）</label>
-                  <input
-                    type="text"
-                    maxLength={32}
-                    value={roomId}
-                    onChange={(e) => onChangeRoomId(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
-                    placeholder="lobby"
-                    className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF5A36]/40"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Skin & Hair Colors */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <div>
-                <span className="block text-xs font-medium text-zinc-700 mb-1.5">肤色</span>
-                <div className="flex items-center gap-2 flex-wrap">
-                  {SKIN_PALETTE.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => onChangeAvatar({ ...avatar, skinColor: c })}
-                      style={{ backgroundColor: c }}
-                      className={`w-7 h-7 rounded-full border-2 cursor-pointer transition-transform ${
-                        avatar.skinColor.toUpperCase() === c.toUpperCase()
-                          ? 'border-zinc-900 scale-110 ring-2 ring-zinc-900/15'
-                          : 'border-zinc-200 hover:scale-105'
-                      }`}
-                      aria-label={`肤色 ${c}`}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div>
-                <span className="block text-xs font-medium text-zinc-700 mb-1.5">发色</span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {HAIR_PALETTE.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => onChangeAvatar({ ...avatar, hairColor: c })}
-                      style={{ backgroundColor: c }}
-                      className={`w-6.5 h-6.5 rounded-full border-2 cursor-pointer transition-transform ${
-                        avatar.hairColor.toUpperCase() === c.toUpperCase()
-                          ? 'border-zinc-900 scale-110 ring-2 ring-zinc-900/15'
-                          : 'border-zinc-200 hover:scale-105'
-                      }`}
-                      aria-label={`发色 ${c}`}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Quick 1-Click Theme Packs */}
-            <div className="mb-3.5">
-              <span className="block text-xs font-medium text-zinc-700 mb-1.5">一键换主题套装</span>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                {THEME_PRESETS.map((preset) => {
-                  const isActive =
-                    !avatar.customLayers &&
-                    avatar.hairStyle === preset.hairStyle &&
-                    avatar.eyeStyle === preset.eyeStyle &&
-                    avatar.outfitStyle === preset.outfitStyle;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => applyThemePreset(preset)}
-                      className={`py-1.5 px-2 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                        isActive
-                          ? 'bg-[#FF5A36] text-white border-[#FF5A36] shadow-xs'
-                          : 'bg-[#F4F5F7] text-zinc-700 border-zinc-200 hover:bg-zinc-100'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Hair & Hat Style (7 Unified Packs) */}
-            <div className="mb-3.5">
-              <span className="block text-xs font-medium text-zinc-700 mb-1.5">发型与帽子</span>
-              <div className="grid grid-cols-3 sm:grid-cols-7 gap-1.5">
-                {HAIR_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() =>
-                      onChangeAvatar({
-                        ...avatar,
-                        hairStyle: opt.id,
-                        customLayers: avatar.customLayers
-                          ? { ...avatar.customLayers, hairCap: undefined }
-                          : undefined,
-                      })
-                    }
-                    className={`flex flex-col items-center gap-1 py-1.5 px-1.5 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                      !avatar.customLayers?.hairCap && avatar.hairStyle === opt.id
-                        ? 'bg-zinc-900 text-white border-zinc-900'
-                        : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                    }`}
-                  >
-                    <span className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#F3F6FB]">
-                      <img
-                        src={opt.thumb}
-                        alt={opt.label}
-                        referrerPolicy="no-referrer"
-                        className="max-w-full max-h-full object-contain"
-                      />
-                    </span>
-                    <span className="truncate">{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Eyes & Faces (8 Native 4-Direction Heads) */}
-            <div className="mb-3.5">
-              <span className="block text-xs font-medium text-zinc-700 mb-1.5">五官表情</span>
-              <div className="grid grid-cols-4 gap-1.5">
-                {EYE_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() =>
-                      onChangeAvatar({
-                        ...avatar,
-                        eyeStyle: opt.id,
-                        customLayers: avatar.customLayers
-                          ? { ...avatar.customLayers, head: undefined }
-                          : undefined,
-                      })
-                    }
-                    className={`flex flex-col items-center gap-1 py-1.5 px-1.5 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                      !avatar.customLayers?.head && avatar.eyeStyle === opt.id
-                        ? 'bg-zinc-900 text-white border-zinc-900'
-                        : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                    }`}
-                  >
-                    <span className="w-10 h-8 flex items-center justify-center rounded-lg bg-[#FDECE2]">
-                      <img
-                        src={opt.thumb}
-                        alt={opt.label}
-                        referrerPolicy="no-referrer"
-                        className="max-w-[92%] max-h-[90%] object-contain"
-                      />
-                    </span>
-                    <span className="truncate">{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Outfit & Color (5 Full 24-Frame Outfits) */}
-            <div className="mb-3.5">
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="text-xs font-medium text-zinc-700 whitespace-nowrap">服饰穿搭</span>
-                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                  {OUTFIT_PALETTE.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => onChangeAvatar({ ...avatar, outfitColor: c })}
-                      style={{ backgroundColor: c }}
-                      className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer transition-transform ${
-                        avatar.outfitColor.toUpperCase() === c.toUpperCase()
-                          ? 'border-zinc-900 scale-110 ring-2 ring-zinc-900/15'
-                          : 'border-zinc-200 hover:scale-105'
-                      }`}
-                      aria-label={`服饰颜色 ${c}`}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                {OUTFIT_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() =>
-                      onChangeAvatar({
-                        ...avatar,
-                        outfitStyle: opt.id,
-                        customLayers: avatar.customLayers
-                          ? { ...avatar.customLayers, body: undefined }
-                          : undefined,
-                      })
-                    }
-                    className={`flex flex-col items-center gap-1 py-1.5 px-1.5 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                      !avatar.customLayers?.body && avatar.outfitStyle === opt.id
-                        ? 'bg-zinc-900 text-white border-zinc-900'
-                        : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                    }`}
-                  >
-                    <span className="w-9 h-9 flex items-center justify-center rounded-lg bg-[#F3F6FB]">
-                      <img
-                        src={opt.thumb}
-                        alt={opt.label}
-                        referrerPolicy="no-referrer"
-                        className="max-w-full max-h-full object-contain"
-                      />
-                    </span>
-                    <span className="truncate">{opt.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Direct Custom Layer PNG Upload Replacement */}
-            <div className="mb-4 p-2.5 rounded-2xl bg-[#F4F5F7] border border-zinc-200/80">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/webp,image/jpeg"
-                onChange={handleCustomLayerFile}
-                className="hidden"
-              />
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="text-[11px] font-semibold text-zinc-700">
-                  导入自定义 PNG 替换图层
-                </span>
-                <span className="text-[10px] text-zinc-400">支持透明 PNG / 自动抠纯白底</span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {CUSTOM_LAYER_SLOTS.map((slot) => {
-                  const hasCustom = Boolean(avatar.customLayers?.[slot.key]);
-                  return (
-                    <div key={slot.key} className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => triggerCustomLayerUpload(slot.key)}
-                        className={`flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                          hasCustom
-                            ? 'bg-[#FF5A36]/10 text-[#D94322] border-[#FF5A36]/40'
-                            : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-50'
-                        }`}
-                      >
-                        <Upload className="w-3 h-3 shrink-0" />
-                        <span>{hasCustom ? `已替换${slot.label}` : `换${slot.label}`}</span>
-                      </button>
-                      {hasCustom && (
-                        <button
-                          type="button"
-                          onClick={() => clearCustomLayer(slot.key)}
-                          aria-label={`还原${slot.label}`}
-                          className="p-1.5 rounded-xl bg-white border border-zinc-200 text-zinc-500 hover:text-zinc-900 cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+        {/* Lower Wardrobe Sheet + Thumb-Zone START CTA */}
+        <div className="flex-1 min-h-0 mt-1 candy-sheet flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4">
+            {wardrobeBody}
           </div>
-
-          <div className="shrink-0 px-5 sm:px-6 py-3 border-t border-zinc-200 bg-white flex items-center justify-end gap-3">
-            {!isInitialLobby && onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2.5 rounded-xl text-xs font-medium text-zinc-600 hover:bg-zinc-100 whitespace-nowrap cursor-pointer"
-              >
-                取消
-              </button>
-            )}
+          <div className="px-4 py-3 pb-safe border-t border-[#DFEAFF] bg-[#EDF4FF] shrink-0">
             <button
               type="button"
-              onClick={onSaveAndEnter}
-              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#FF5A36] hover:bg-[#E84B28] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+              data-start="true"
+              onClick={() => {
+                playActionSfx();
+                onSaveAndEnter();
+              }}
+              className="w-full h-12 rounded-full candy-btn-start text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Check className="w-4 h-4 shrink-0" />
-              <span>{isInitialLobby ? '进入共看空间' : '保存形象'}</span>
+              <Sparkles className="w-4.5 h-4.5 stroke-[2.6]" />
+              <span>开始进入共看空间</span>
             </button>
           </div>
         </div>
       </div>
-    </div>
+    );
+  }
+
+  // =========================================================================
+  // In-Game Slide-Up Wardrobe Bottom Sheet
+  // =========================================================================
+  return (
+    <MobileBottomSheet
+      title="角色换装"
+      subtitle="实时同步给房间里的所有伙伴"
+      icon={<UserCog className="w-4.5 h-4.5 text-white" />}
+      height="tall"
+      onClose={() => onClose?.()}
+      headerRight={
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={randomizeAvatar}
+            className="w-9 h-9 candy-icon-btn flex items-center justify-center cursor-pointer"
+            title="随机搭配"
+            aria-label="随机搭配"
+          >
+            <Dices className="w-4 h-4 stroke-[2.5]" />
+          </button>
+          <button
+            type="button"
+            onClick={resetDefaultAvatar}
+            className="w-9 h-9 candy-icon-btn flex items-center justify-center cursor-pointer"
+            title="默认形象"
+            aria-label="默认形象"
+          >
+            <RotateCcw className="w-3.5 h-3.5 stroke-[2.5]" />
+          </button>
+        </div>
+      }
+      footer={
+        <button
+          type="button"
+          onClick={() => {
+            playActionSfx();
+            onSaveAndEnter();
+          }}
+          className="w-full h-12 rounded-full candy-btn-start text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <Check className="w-4.5 h-4.5 stroke-[3]" />
+          <span>保存并应用形象</span>
+        </button>
+      }
+    >
+      <div className="p-4 space-y-3.5">
+        {/* Compact Horizontal Preview Strip */}
+        <div className="p-3 rounded-3xl candy-surface flex items-center gap-3">
+          <div
+            data-testid="avatar-preview-stage"
+            className="w-24 h-24 rounded-2xl bg-white border-[3px] border-white shadow-sm overflow-hidden flex items-center justify-center shrink-0"
+          >
+            <AvatarPreviewCanvas
+              avatar={avatar}
+              name={name}
+              size={92}
+              dir={previewDir}
+              previewMode={previewMode}
+              showStudioBackdrop
+            />
+          </div>
+          <div className="flex-1 min-w-0 space-y-2">
+            <div className="grid grid-cols-4 gap-1 p-0.5 candy-tab-track rounded-full">
+              {DIR_OPTIONS.map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    setPreviewDir(d.id);
+                  }}
+                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    previewDir === d.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1 p-0.5 candy-tab-track rounded-full">
+              {POSE_OPTIONS.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    setPreviewMode(m.id);
+                  }}
+                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    previewMode === m.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {wardrobeBody}
+      </div>
+    </MobileBottomSheet>
   );
 };

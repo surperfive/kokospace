@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Check,
   Eraser,
-  FlipHorizontal,
-  Grid,
   PaintBucket,
   Pencil,
   Pipette,
@@ -14,6 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { loadPixelArts, removePixelArt, savePixelArt, type PixelArt } from '../lib/pixelArtStore';
+import { CandyToggle } from './CandyToggle';
+import { MobileBottomSheet } from './MobileBottomSheet';
+import { playTapSfx, playActionSfx } from '../lib/mobileGameSfx';
 
 /**
  * 像素画板。
@@ -310,293 +311,275 @@ export const PixelArtStudio: React.FC<PixelArtStudioProps> = ({ open, onClose, o
 
   if (!open) return null;
 
-  const boardSize = 384;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-zinc-950/60 backdrop-blur-sm">
-      <div className="w-full max-w-4xl max-h-[92vh] bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between gap-3 shrink-0">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-zinc-900">像素画板</h2>
-            <p className="text-[11px] text-zinc-500 truncate">
-              画完可以挂到房间墙上，房间里所有人都能看到
-            </p>
-          </div>
+    <MobileBottomSheet
+      title="像素画板"
+      subtitle="绘制专属像素画并挂到房间墙上"
+      icon={<Pencil className="w-4.5 h-4.5 text-white" />}
+      height="tall"
+      onClose={onClose}
+      footer={
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
-            aria-label="关闭"
+            onClick={() => {
+              playTapSfx();
+              handleSave();
+            }}
+            disabled={!hasContent}
+            className="candy-btn-soft h-11 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <Save className="w-4 h-4" />
+            存到画作
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playActionSfx();
+              handleHang();
+            }}
+            disabled={!hasContent}
+            className="candy-btn-start h-11 rounded-full text-xs font-extrabold flex items-center justify-center gap-1.5 disabled:opacity-45 cursor-pointer"
+          >
+            <Check className="w-4 h-4 stroke-[2.8]" />
+            挂到墙上
           </button>
         </div>
-
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col md:flex-row gap-5">
-          {/* 左侧：画布 */}
-          <div className="flex flex-col items-center gap-3 shrink-0">
+      }
+    >
+      <div className="p-4 space-y-3.5">
+        {/* Centered Touch Pixel Canvas */}
+        <div className="flex flex-col items-center gap-2.5">
+          <div className="w-full max-w-[280px] rounded-2xl p-2 candy-surface">
             <div
-              className="relative rounded-2xl p-2 bg-zinc-100 border border-zinc-200"
-              style={{ width: boardSize + 16, maxWidth: '100%' }}
+              className="relative rounded-xl overflow-hidden border border-[#CFDDFB]"
+              style={{
+                width: '100%',
+                aspectRatio: '1 / 1',
+                backgroundColor: '#ffffff',
+                backgroundImage:
+                  'linear-gradient(45deg, #E8F0FF 25%, transparent 25%, transparent 75%, #E8F0FF 75%), linear-gradient(45deg, #E8F0FF 25%, transparent 25%, transparent 75%, #E8F0FF 75%)',
+                backgroundSize: '16px 16px',
+                backgroundPosition: '0 0, 8px 8px',
+              }}
             >
-              <div
-                className="relative rounded-lg overflow-hidden"
+              <canvas
+                ref={canvasRef}
+                width={size}
+                height={size}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={endStroke}
+                onPointerCancel={endStroke}
+                onPointerLeave={endStroke}
                 style={{
                   width: '100%',
-                  aspectRatio: '1 / 1',
-                  backgroundColor: '#ffffff',
-                  backgroundImage:
-                    'linear-gradient(45deg, #eceef1 25%, transparent 25%, transparent 75%, #eceef1 75%), linear-gradient(45deg, #eceef1 25%, transparent 25%, transparent 75%, #eceef1 75%)',
-                  backgroundSize: '16px 16px',
-                  backgroundPosition: '0 0, 8px 8px',
+                  height: '100%',
+                  imageRendering: 'pixelated',
+                  touchAction: 'none',
+                  cursor: tool === 'pick' ? 'crosshair' : 'cell',
                 }}
-              >
-                <canvas
-                  ref={canvasRef}
-                  width={size}
-                  height={size}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={endStroke}
-                  onPointerCancel={endStroke}
-                  onPointerLeave={endStroke}
+              />
+              {showGrid && (
+                <div
+                  className="pointer-events-none absolute inset-0"
                   style={{
-                    width: '100%',
-                    height: '100%',
-                    imageRendering: 'pixelated',
-                    touchAction: 'none',
-                    cursor: tool === 'pick' ? 'crosshair' : 'cell',
+                    backgroundImage:
+                      'linear-gradient(to right, rgba(37,88,196,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,88,196,0.12) 1px, transparent 1px)',
+                    backgroundSize: `${100 / size}% ${100 / size}%`,
                   }}
                 />
-                {showGrid && (
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      backgroundImage:
-                        'linear-gradient(to right, rgba(24,24,27,0.09) 1px, transparent 1px), linear-gradient(to bottom, rgba(24,24,27,0.09) 1px, transparent 1px)',
-                      backgroundSize: `${100 / size}% ${100 / size}%`,
-                    }}
-                  />
-                )}
-              </div>
+              )}
             </div>
+          </div>
 
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap justify-center">
+            <div className="candy-tab-track p-0.5 rounded-full flex items-center gap-0.5">
               {SIZES.map((s) => (
                 <button
                   key={s}
                   type="button"
-                  onClick={() => changeSize(s)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium cursor-pointer transition-colors ${
-                    size === s
-                      ? 'bg-zinc-900 text-white'
-                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                  onClick={() => {
+                    playTapSfx();
+                    changeSize(s);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    size === s ? 'candy-tab-active' : 'text-[#4D6EAE]'
                   }`}
                 >
                   {s}×{s}
                 </button>
               ))}
-              <span className="mx-1 w-px h-4 bg-zinc-200" />
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={!past.length}
-                className="p-1.5 rounded-lg text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 cursor-pointer"
-                title="撤销（Z 或 Ctrl+Z）"
-              >
-                <Undo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={!future.length}
-                className="p-1.5 rounded-lg text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 cursor-pointer"
-                title="重做（Shift+Z 或 Ctrl+Shift+Z）"
-              >
-                <Redo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleClear}
-                className="p-1.5 rounded-lg text-zinc-600 hover:bg-zinc-100 cursor-pointer"
-                title="清空画布"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
             </div>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!past.length}
+              className="candy-icon-btn w-9 h-9 flex items-center justify-center disabled:opacity-35 cursor-pointer"
+              aria-label="撤销"
+            >
+              <Undo2 className="w-4 h-4 stroke-[2.5]" />
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!future.length}
+              className="candy-icon-btn w-9 h-9 flex items-center justify-center disabled:opacity-35 cursor-pointer"
+              aria-label="重做"
+            >
+              <Redo2 className="w-4 h-4 stroke-[2.5]" />
+            </button>
+            <button
+              type="button"
+              onClick={handleClear}
+              className="candy-icon-btn w-9 h-9 flex items-center justify-center cursor-pointer"
+              aria-label="清空画布"
+            >
+              <Trash2 className="w-4 h-4 stroke-[2.5]" />
+            </button>
           </div>
+        </div>
 
-          {/* 右侧：工具与调色板 */}
-          <div className="flex-1 min-w-0 flex flex-col gap-3">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {toolButtons.map((t) => (
+        {/* Drawing Tools */}
+        <div className="grid grid-cols-4 gap-1.5">
+          {toolButtons.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                playTapSfx();
+                setTool(t.id);
+              }}
+              className={`h-10 rounded-2xl text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                tool === t.id ? 'candy-card-active' : 'candy-btn-soft'
+              }`}
+            >
+              <t.icon className="w-3.5 h-3.5" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Mirror & Grid CandyToggles */}
+        <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl candy-surface">
+          <CandyToggle
+            size="sm"
+            checked={mirror}
+            onChange={() => {
+              playTapSfx();
+              setMirror((v) => !v);
+            }}
+            label="对称绘制"
+          />
+          <CandyToggle
+            size="sm"
+            checked={showGrid}
+            onChange={() => {
+              playTapSfx();
+              setShowGrid((v) => !v);
+            }}
+            label="辅助网格"
+          />
+        </div>
+
+        {/* Palette */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <label
+              className="relative w-8 h-8 rounded-xl border-[2.5px] border-white shadow-[0_0_0_1.5px_#B6C7F2,0_3px_0_#B6C7F2] overflow-hidden shrink-0 cursor-pointer"
+              style={{ backgroundColor: color }}
+              title="自定义颜色"
+            >
+              <input
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className="absolute inset-0 opacity-0 cursor-pointer"
+              />
+            </label>
+            <span className="text-[11px] font-mono font-bold text-[#4868AC]">{color}</span>
+            <div className="ml-auto candy-tab-track p-0.5 rounded-full flex items-center gap-0.5">
+              {(['sweetie', 'pico'] as const).map((p) => (
                 <button
-                  key={t.id}
+                  key={p}
                   type="button"
-                  onClick={() => setTool(t.id)}
-                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
-                    tool === t.id
-                      ? 'bg-zinc-900 text-white'
-                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                  onClick={() => {
+                    playTapSfx();
+                    setPaletteName(p);
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
+                    paletteName === p ? 'candy-tab-active' : 'text-[#4D6EAE]'
                   }`}
                 >
-                  <t.icon className="w-3.5 h-3.5" />
-                  {t.label}
+                  {p === 'sweetie' ? 'Sweetie 16' : 'PICO-8'}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-8 gap-1.5 p-2 rounded-2xl candy-surface">
+            {palette.map((c) => (
               <button
+                key={c}
                 type="button"
-                onClick={() => setMirror((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  mirror ? 'bg-[#FF5A36] text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                onClick={() => {
+                  playTapSfx();
+                  setColor(c);
+                }}
+                style={{ backgroundColor: c }}
+                className={`aspect-square rounded-lg cursor-pointer ${
+                  color.toLowerCase() === c.toLowerCase()
+                    ? 'ring-2 ring-white shadow-[0_0_0_3.5px_#2783FF]'
+                    : 'ring-1 ring-black/12'
                 }`}
-                title="左右对称绘制"
-              >
-                <FlipHorizontal className="w-3.5 h-3.5" />
-                对称
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowGrid((v) => !v)}
-                className={`p-1.5 rounded-xl cursor-pointer transition-colors ${
-                  showGrid ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
-                }`}
-                title="网格"
-              >
-                <Grid className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label
-                className="relative w-7 h-7 rounded-lg border border-zinc-300 overflow-hidden shrink-0 cursor-pointer"
-                style={{ backgroundColor: color }}
-                title="自定义颜色"
-              >
-                <input
-                  type="color"
-                  value={color}
-                  onChange={(e) => setColor(e.target.value)}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
-                />
-              </label>
-              <span className="text-[11px] font-mono text-zinc-500">{color}</span>
-              <div className="ml-auto flex items-center gap-1">
-                {(['sweetie', 'pico'] as const).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPaletteName(p)}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-medium cursor-pointer ${
-                      paletteName === p ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-500'
-                    }`}
-                    title={p === 'sweetie' ? 'Sweetie 16（开源调色板）' : 'PICO-8 调色板'}
-                  >
-                    {p === 'sweetie' ? 'Sweetie 16' : 'PICO-8'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-8 gap-1">
-              {palette.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setColor(c)}
-                  style={{ backgroundColor: c }}
-                  className={`aspect-square rounded-md cursor-pointer transition-transform hover:scale-105 ${
-                    color.toLowerCase() === c.toLowerCase()
-                      ? 'ring-2 ring-zinc-900 ring-offset-1'
-                      : 'ring-1 ring-black/10'
-                  }`}
-                  title={c}
-                />
-              ))}
-            </div>
-
-            <div className="mt-1">
-              <div className="text-[11px] text-zinc-500 mb-1">作品名称</div>
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                maxLength={24}
-                placeholder="给它起个名字"
-                className="w-full px-3 py-1.5 rounded-xl bg-zinc-100 text-xs focus:outline-none focus:ring-2 focus:ring-[#FF5A36]/40"
+                title={c}
               />
-            </div>
-
-            {arts.length > 0 && (
-              <div className="mt-1">
-                <div className="text-[11px] text-zinc-500 mb-1.5">我的画作（点一下继续编辑）</div>
-                <div className="flex gap-1.5 flex-wrap">
-                  {arts.map((a) => (
-                    <div key={a.id} className="relative group">
-                      <button
-                        type="button"
-                        onClick={() => loadArt(a)}
-                        className="w-11 h-11 rounded-lg border border-zinc-200 overflow-hidden bg-zinc-50 cursor-pointer"
-                        title={a.title}
-                      >
-                        <img
-                          src={a.dataUrl}
-                          alt={a.title}
-                          className="w-full h-full object-contain"
-                          style={{ imageRendering: 'pixelated' }}
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setArts(removePixelArt(a.id))}
-                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-zinc-900 text-white text-[9px] leading-none hidden group-hover:flex items-center justify-center cursor-pointer"
-                        title="删除本地作品"
-                      >
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-3 space-y-1">
-              <div className="text-[11px] font-medium text-zinc-700">怎么画</div>
-              <ul className="text-[10px] leading-relaxed text-zinc-500 space-y-0.5">
-                <li>· 按住左键拖动连续落笔，橡皮擦掉；「对称」开着会左右同时画</li>
-                <li>· 快捷键：Z 撤销、Shift+Z 重做（Ctrl+Z 也行）</li>
-                <li>· 吸管可以取画布上已有的颜色，油漆桶填同一色的连通区域</li>
-                <li>· 画完点「挂到房间里」，再点房间的墙就挂上去了，所有人可见</li>
-                <li>· 挂上去的画存在本机「我的画作」里，随时点回来继续改</li>
-              </ul>
-            </div>
-
-            <p className="mt-auto text-[10px] leading-relaxed text-zinc-400">
-              交互参考 Piskel（MIT）；调色板 Sweetie 16（GrafxKid，CC0）与 PICO-8。
-            </p>
+            ))}
           </div>
         </div>
 
-        <div className="px-4 sm:px-5 py-3 border-t border-zinc-200 flex items-center justify-end gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={!hasContent}
-            className="px-3 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-xs font-medium flex items-center gap-1.5 hover:bg-zinc-200 disabled:opacity-40 cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5" />
-            存到我的画作
-          </button>
-          <button
-            type="button"
-            onClick={handleHang}
-            disabled={!hasContent}
-            className="px-3.5 py-2 rounded-xl bg-[#FF5A36] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#E84B28] disabled:opacity-40 cursor-pointer"
-          >
-            <Check className="w-3.5 h-3.5" />
-            挂到房间里
-          </button>
-        </div>
+        <input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={24}
+          placeholder="给画作起个名字…"
+          className="w-full h-10 px-3.5 rounded-full candy-input text-xs font-medium"
+        />
+
+        {arts.length > 0 && (
+          <div>
+            <div className="text-[11px] font-bold text-[#4868AC] mb-1.5">我的画作（点击继续画）</div>
+            <div className="flex gap-2 flex-wrap">
+              {arts.map((a) => (
+                <div key={a.id} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => loadArt(a)}
+                    className="w-11 h-11 rounded-xl candy-card overflow-hidden cursor-pointer p-0.5"
+                    title={a.title}
+                  >
+                    <img
+                      src={a.dataUrl}
+                      alt={a.title}
+                      className="w-full h-full object-contain"
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArts(removePixelArt(a.id))}
+                    className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-[#E6556B] border border-white text-white flex items-center justify-center cursor-pointer shadow"
+                    aria-label="删除画作"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </MobileBottomSheet>
   );
 };
+
