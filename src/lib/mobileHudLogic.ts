@@ -1,6 +1,7 @@
 export type SheetId =
   | null
   | 'scene'
+  | 'shop'
   | 'queue'
   | 'ai'
   | 'chat'
@@ -248,4 +249,13 @@ export function findNearestAvailableSeat<
   }
   return best;
 }
+
+/**
+ * Computes a live social room level from room interactions (chats + queued videos).
+ */
+export function computeSocialLevel(chatCount: number, queueCount: number): number {
+  const score = Math.max(0, chatCount) + Math.max(0, queueCount) * 2;
+  return Math.min(99, 1 + Math.floor(score / 4));
+}
+
 

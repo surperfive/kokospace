@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computePortraitZoom,
+  computeSocialLevel,
   computeUnreadChatCount,
   findNearestAvailableSeat,
   getVisibleChatTicker,
@@ -138,5 +139,11 @@ describe('mobileHudLogic', () => {
       findNearestAvailableSeat(100, 100, items, new Set(['sofa_taken', 'sofa_far', 'cushion_near'])),
       null
     );
+  });
+
+  it('computes live social level smoothly from room activity and caps at Lv.99', () => {
+    assert.equal(computeSocialLevel(0, 0), 1);
+    assert.equal(computeSocialLevel(4, 2), 3);
+    assert.equal(computeSocialLevel(500, 500), 99);
   });
 });

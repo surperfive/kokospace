@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Play,
@@ -13,10 +13,12 @@ import {
 import { VideoState } from '../types/metaverse';
 import { formatHistoryTime, type WatchHistoryItem } from '../lib/watchHistory';
 import { MobileBottomSheet } from './MobileBottomSheet';
+import { AiDirectorModal } from './AiDirectorModal';
 import { playTapSfx, playActionSfx } from '../lib/mobileGameSfx';
 
 interface VideoQueueDrawerProps {
   isOpen: boolean;
+  initialTab?: 'queue' | 'ai' | 'history' | 'settings';
   videoState: VideoState;
   canSkip: boolean;
   skipStepSec: number;
@@ -26,13 +28,14 @@ interface VideoQueueDrawerProps {
   onChangeAutoSkipOutroSec: (sec: number) => void;
   onSkipCurrent: () => void;
   onJumpToItem: (itemId: string) => void;
+  onVideoControl: (action: 'play' | 'pause' | 'seek', currentTime?: number) => void;
   onClose: () => void;
   onEnqueueUrl: (url: string, title: string, preset?: WatchHistoryItem) => Promise<void>;
   onRemoveFromQueue: (itemId: string) => void;
   onReplayHistory: (item: WatchHistoryItem) => Promise<void>;
   onRemoveHistory: (url: string) => void;
   onClearHistory: () => void;
-  onOpenAi: () => void;
+  showToast: (msg: string) => void;
 }
 
 const SKIP_STEP_OPTIONS = [15, 30, 60, 90];
@@ -57,6 +60,7 @@ function formatDuration(sec?: number): string | null {
 
 export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
   isOpen,
+  initialTab = 'queue',
   videoState,
   canSkip,
   skipStepSec,
@@ -66,18 +70,25 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
   onChangeAutoSkipOutroSec,
   onSkipCurrent,
   onJumpToItem,
+  onVideoControl,
   onClose,
   onEnqueueUrl,
   onRemoveFromQueue,
   onReplayHistory,
   onRemoveHistory,
   onClearHistory,
-  onOpenAi,
+  showToast,
 }) => {
-  const [tab, setTab] = useState<'queue' | 'history' | 'settings'>('queue');
+  const [tab, setTab] = useState<'queue' | 'ai' | 'history' | 'settings'>(initialTab);
   const [urlInput, setUrlInput] = useState('');
   const [titleInput, setTitleInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 
@@ -97,101 +108,104 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
 
   return (
     <MobileBottomSheet
-      title="点播队列"
+      title="点播影院"
       subtitle={
-        videoState.isPlaceholder
-          ? '空闲待机中 · 贴链接立刻全屋同步开播'
-          : '自动顺延排队 · 播完无缝切下一部'
+        tab === 'ai'
+          ? '自然语言 AI 点播与全屋同步控片'
+          : videoState.isPlaceholder
+            ? '空闲待机中 · 贴链接或用 AI 点播立刻开播'
+            : '自动顺延排队 · 播完无缝切下一部'
       }
       icon={<ListVideo className="w-4.5 h-4.5 text-white" />}
       height="tall"
       onClose={onClose}
-      headerRight={
-        <button
-          type="button"
-          onClick={() => {
-            playTapSfx();
-            onOpenAi();
-          }}
-          className="h-9 px-3 rounded-full candy-btn-next text-[11px] font-extrabold flex items-center gap-1 whitespace-nowrap cursor-pointer"
-          title="打开 AI 影院导演台"
-        >
-          <Bot className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>AI 导演</span>
-        </button>
-      }
     >
-      {/* Quick Enqueue Bar */}
-      <div className="p-3.5 border-b border-[#DCE7FF] bg-[#EDF4FF] space-y-2">
-        <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={urlInput}
-            onChange={(e) => setUrlInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void handleAdd();
-            }}
-            placeholder="粘贴 B站 / YouTube / MP4 / HLS 链接…"
-            className="flex-1 min-w-0 h-11 px-3.5 rounded-full candy-input text-xs font-medium"
-          />
-          <button
-            type="button"
-            disabled={!urlInput.trim() || submitting}
-            onClick={() => void handleAdd()}
-            className="h-11 px-4 rounded-full candy-btn-start text-xs font-extrabold flex items-center justify-center gap-1 shrink-0 cursor-pointer disabled:opacity-45"
-          >
-            {submitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : videoState.isPlaceholder ? (
-              <>
-                <Play className="w-3.5 h-3.5 stroke-[2.8]" />
-                <span>播</span>
-              </>
-            ) : (
-              <>
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>点播</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {urlInput.trim() && (
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-bold text-[#5C7AC0] px-1">
-              {(() => {
-                const bv = (urlInput.match(/BV[0-9A-Za-z]{10}/) || [])[0];
-                if (bv) return <span className="text-[#189F76]">已识别 B 站视频 {bv}</span>;
-                if (/b23\.tv\//i.test(urlInput)) return <span>已识别 b23 短链，入队自动解析</span>;
-                return <span>将按外部流媒体链接解析</span>;
-              })()}
-            </div>
+      {/* Quick Enqueue Bar (shown on queue/history/settings; AI tab has its own smart command bar) */}
+      {tab !== 'ai' && (
+        <div className="p-3.5 border-b border-[#DCE7FF] bg-[#EDF4FF] space-y-2">
+          <div className="flex items-center gap-2">
             <input
               type="text"
-              value={titleInput}
-              onChange={(e) => setTitleInput(e.target.value)}
-              placeholder="可选：自定义影片标题（留空自动获取）"
-              maxLength={60}
-              className="w-full h-10 px-3.5 rounded-full candy-input text-xs"
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleAdd();
+              }}
+              placeholder="粘贴 B站 / YouTube / MP4 / HLS 链接…"
+              className="flex-1 min-w-0 h-11 px-3.5 rounded-full candy-input text-xs font-medium"
             />
+            <button
+              type="button"
+              disabled={!urlInput.trim() || submitting}
+              onClick={() => void handleAdd()}
+              className="h-11 px-4 rounded-full candy-btn-start text-xs font-extrabold flex items-center justify-center gap-1 shrink-0 cursor-pointer disabled:opacity-45"
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : videoState.isPlaceholder ? (
+                <>
+                  <Play className="w-3.5 h-3.5 stroke-[2.8]" />
+                  <span>播</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                  <span>点播</span>
+                </>
+              )}
+            </button>
           </div>
-        )}
-      </div>
 
-      {/* Segmented Tabs */}
+          {urlInput.trim() && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold text-[#5C7AC0] px-1">
+                {(() => {
+                  const bv = (urlInput.match(/BV[0-9A-Za-z]{10}/) || [])[0];
+                  if (bv) return <span className="text-[#189F76]">已识别 B 站视频 {bv}</span>;
+                  if (/b23\.tv\//i.test(urlInput)) return <span>已识别 b23 短链，入队自动解析</span>;
+                  return <span>将按外部流媒体链接解析</span>;
+                })()}
+              </div>
+              <input
+                type="text"
+                value={titleInput}
+                onChange={(e) => setTitleInput(e.target.value)}
+                placeholder="可选：自定义影片标题（留空自动获取）"
+                maxLength={60}
+                className="w-full h-10 px-3.5 rounded-full candy-input text-xs"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Segmented Tabs (4 tabs with embedded AI 点播) */}
       <div className="sticky top-0 z-10 px-3.5 py-2.5 border-b border-[#DCE7FF] bg-[#F4F8FF]">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-full candy-tab-track">
+        <div className="grid grid-cols-4 gap-1 p-1 rounded-full candy-tab-track">
           <button
             type="button"
             onClick={() => {
               playTapSfx();
               setTab('queue');
             }}
-            className={`py-2 rounded-full text-xs font-bold transition-all tabular-nums cursor-pointer ${
+            className={`py-2 rounded-full text-[11px] font-bold transition-all tabular-nums cursor-pointer ${
               tab === 'queue' ? 'candy-tab-active' : 'text-[#3968C6]'
             }`}
           >
-            队列 · {videoState.queue.length}
+            队列·{videoState.queue.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playTapSfx();
+              setTab('ai');
+            }}
+            className={`py-2 rounded-full text-[11px] font-extrabold transition-all inline-flex items-center justify-center gap-1 cursor-pointer ${
+              tab === 'ai' ? 'hud-dock-item-active' : 'text-[#5552D6]'
+            }`}
+          >
+            <Bot className="w-3.5 h-3.5 shrink-0" />
+            <span>AI点播</span>
           </button>
           <button
             type="button"
@@ -199,11 +213,11 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
               playTapSfx();
               setTab('history');
             }}
-            className={`py-2 rounded-full text-xs font-bold transition-all tabular-nums cursor-pointer ${
+            className={`py-2 rounded-full text-[11px] font-bold transition-all tabular-nums cursor-pointer ${
               tab === 'history' ? 'candy-tab-active' : 'text-[#3968C6]'
             }`}
           >
-            历史 · {history.length}
+            历史·{history.length}
           </button>
           <button
             type="button"
@@ -211,16 +225,28 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
               playTapSfx();
               setTab('settings');
             }}
-            className={`py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
+            className={`py-2 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
               tab === 'settings' ? 'candy-tab-active' : 'text-[#3968C6]'
             }`}
           >
-            播放偏好
+            偏好
           </button>
         </div>
       </div>
 
       <div className="p-3.5">
+        {tab === 'ai' && (
+          <AiDirectorModal
+            isOpen={isOpen && tab === 'ai'}
+            embedded
+            videoState={videoState}
+            onVideoControl={onVideoControl}
+            onSkipNext={onSkipCurrent}
+            onEnqueueUrl={(url, title) => onEnqueueUrl(url, title)}
+            showToast={showToast}
+          />
+        )}
+
         {tab === 'queue' && (
           <div className="space-y-2.5">
             {videoState.queue.length === 0 ? (

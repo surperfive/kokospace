@@ -36,6 +36,7 @@ import {
 } from '../lib/screenLayout';
 import { CentralCinemaScreen } from './CentralCinemaScreen';
 import { computePortraitZoom, type ContextCarryHint } from '../lib/mobileHudLogic';
+import { resolveFrameMovement } from '../lib/movementControl';
 import { playActionSfx } from '../lib/mobileGameSfx';
 
 export interface MetaverseCanvasControl {
@@ -45,12 +46,15 @@ export interface MetaverseCanvasControl {
   zoomOut: () => void;
   resetZoom: () => void;
   walkTo: (x: number, y: number, seatId?: string | null) => void;
+  cancelWalk: () => void;
+  tapAtClientPoint: (clientX: number, clientY: number) => void;
 }
 
 export interface MetaverseHudContext {
   carryHint: ContextCarryHint;
   nearbySeatLabel: string | null;
   isSitting: boolean;
+  isAutoWalking: boolean;
   zoom: number;
 }
 
@@ -317,6 +321,17 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
     createdAt: number;
     seatId?: string | null;
   } | null>(null);
+  const [isAutoWalking, setIsAutoWalking] = useState(false);
+  const setClickTarget = (
+    next: { x: number; y: number; createdAt: number; seatId?: string | null } | null
+  ) => {
+    const hadTarget = clickTargetRef.current !== null;
+    clickTargetRef.current = next;
+    const hasTarget = next !== null;
+    if (hadTarget !== hasTarget) {
+      setIsAutoWalking(hasTarget);
+    }
+  };
   // 远端玩家的渲染坐标（插值用）：服务端每 50ms 才来一次坐标，
   // 直接画会一跳一跳，这里每帧朝目标缓动，看起来才顺。
   const remotePosRef = useRef<Map<string, { x: number; y: number }>>(new Map());
@@ -386,7 +401,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         isSitting: false,
         seatId: null,
       };
-      clickTargetRef.current = null;
+      setClickTarget(null);
       const nextZoom = defaultZoomFor(viewport.width, viewport.height, Boolean(mapTheme.screenFrameOverlay));
       const snapY = Math.max(
         360,
@@ -503,7 +518,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(k)) {
         keysRef.current.add(k);
-        clickTargetRef.current = null;
+        setClickTarget(null);
       }
       if (k === 'e') {
         if (!e.repeat) toggleSitNearest();
@@ -560,7 +575,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       lp.dir = 'up';
       lp.isSitting = true;
       lp.seatId = seat.id;
-      clickTargetRef.current = null;
+      setClickTarget(null);
       latestPropsRef.current.onMoveLocalPlayer({
         x: lp.x,
         y: lp.y,
@@ -690,47 +705,49 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         }
       }
 
-      // Compute input vector from keyboard + mobile joystick + click-to-walk
-      let vx = carriedBy ? 0 : joy.dx;
-      let vy = carriedBy ? 0 : joy.dy;
-
+      // Arbitrate manual input (joystick + keyboard) vs click-to-move:
+      // any manual steering immediately and permanently interrupts active click-to-move.
       const keys = keysRef.current;
+      let keyX = 0;
+      let keyY = 0;
       if (!carriedBy) {
-        if (keys.has('w') || keys.has('arrowup')) vy -= 1;
-        if (keys.has('s') || keys.has('arrowdown')) vy += 1;
-        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
-        if (keys.has('d') || keys.has('arrowright')) vx += 1;
+        if (keys.has('w') || keys.has('arrowup')) keyY -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) keyY += 1;
+        if (keys.has('a') || keys.has('arrowleft')) keyX -= 1;
+        if (keys.has('d') || keys.has('arrowright')) keyX += 1;
       }
 
-      if (vx === 0 && vy === 0 && !carriedBy && clickTargetRef.current) {
-        const target = clickTargetRef.current;
-        const dx = target.x - lp.x;
-        const dy = target.y - lp.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > (target.seatId ? 28 : 8)) {
-          vx = dx / dist;
-          vy = dy / dist;
-        } else {
-          const seatIdToSit = target.seatId;
-          clickTargetRef.current = null;
-          if (seatIdToSit && !myCarry) {
-            const seat = items.find((f) => f.id === seatIdToSit && f.sittable);
-            if (seat) {
-              lp.x = seat.x;
-              lp.y = seat.y;
-              lp.isSitting = true;
-              lp.seatId = seat.id;
-              lp.dir = 'up';
-              emitMove({
-                x: seat.x,
-                y: seat.y,
-                dir: 'up',
-                isMoving: false,
-                isSitting: true,
-                seatId: seat.id,
-              });
-            }
-          }
+      const moveDecision = resolveFrameMovement({
+        carriedBy: Boolean(carriedBy),
+        joy,
+        keyVec: { dx: keyX, dy: keyY },
+        clickTarget: clickTargetRef.current,
+        playerPos: lp,
+      });
+
+      if (moveDecision.shouldClearClickTarget) {
+        setClickTarget(null);
+      }
+
+      const vx = moveDecision.vx;
+      const vy = moveDecision.vy;
+
+      if (moveDecision.arrivedAtTarget && moveDecision.seatIdToSit && !myCarry) {
+        const seat = items.find((f) => f.id === moveDecision.seatIdToSit && f.sittable);
+        if (seat) {
+          lp.x = seat.x;
+          lp.y = seat.y;
+          lp.isSitting = true;
+          lp.seatId = seat.id;
+          lp.dir = 'up';
+          emitMove({
+            x: seat.x,
+            y: seat.y,
+            dir: 'up',
+            isMoving: false,
+            isSitting: true,
+            seatId: seat.id,
+          });
         }
       }
 
@@ -1252,14 +1269,14 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handleWorldTapAtClientPoint = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     // 被人扛着时点地面没有意义：走不动
     if (players.find((p) => p.id === localPlayerId)?.carriedBy) return;
     const rect = canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
 
     const worldX = camera.x + (sx - rect.width / 2) / zoom;
     const worldY = camera.y + (sy - rect.height / 2) / zoom;
@@ -1298,7 +1315,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       localPosRef.current.dir = 'up';
       localPosRef.current.isSitting = true;
       localPosRef.current.seatId = clickedSeat.id;
-      clickTargetRef.current = null;
+      setClickTarget(null);
       onMoveLocalPlayer({
         x: localPosRef.current.x,
         y: localPosRef.current.y,
@@ -1310,7 +1327,11 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       return;
     }
 
-    clickTargetRef.current = { x: worldX, y: worldY, createdAt: Date.now() };
+    setClickTarget({ x: worldX, y: worldY, createdAt: Date.now() });
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    handleWorldTapAtClientPoint(e.clientX, e.clientY);
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -1336,7 +1357,13 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       resetZoom: () =>
         setZoom(defaultZoomFor(viewport.width, viewport.height, Boolean(mapTheme.screenFrameOverlay))),
       walkTo: (x: number, y: number, seatId?: string | null) => {
-        clickTargetRef.current = { x, y, seatId: seatId ?? null, createdAt: Date.now() };
+        setClickTarget({ x, y, seatId: seatId ?? null, createdAt: Date.now() });
+      },
+      cancelWalk: () => {
+        setClickTarget(null);
+      },
+      tapAtClientPoint: (clientX: number, clientY: number) => {
+        handleWorldTapAtClientPoint(clientX, clientY);
       },
     };
     return () => {
@@ -1344,7 +1371,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
     };
   });
 
-  // Push live context state (carry/seat/sitting/zoom) to the Right-Thumb Action Orb
+  // Push live context state (carry/seat/sitting/autowalk/zoom) to the Portrait Mobile Game HUD
   const onHudContextChangeRef = useRef(onHudContextChange);
   onHudContextChangeRef.current = onHudContextChange;
   useEffect(() => {
@@ -1365,9 +1392,10 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       carryHint: normalizedCarry,
       nearbySeatLabel: nearbySeat?.label || null,
       isSitting: Boolean(localMe?.isSitting),
+      isAutoWalking,
       zoom,
     });
-  }, [carryHint, nearbySeat?.id, nearbySeat?.label, localMe?.isSitting, zoom]);
+  }, [carryHint, nearbySeat?.id, nearbySeat?.label, localMe?.isSitting, isAutoWalking, zoom]);
 
   return (
     <div

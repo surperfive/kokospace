@@ -537,16 +537,215 @@
 }
 
 .candy-bottom-nav {
-  background: linear-gradient(180deg, #FFFFFF 0%, #EDF4FF 100%);
-  border-top: 3px solid #FFFFFF;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 248, 255, 0.96) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow:
-    0 -1.5px 0 rgba(172, 193, 245, 0.78),
-    0 -10px 24px rgba(48, 78, 164, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 -8px 26px rgba(32, 56, 128, 0.12);
+}
+
+/* 01. Unified Top Info Glass Module */
+.hud-top-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(241, 246, 255, 0.82) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 8px 24px rgba(24, 46, 110, 0.16),
+    0 1px 3px rgba(24, 46, 110, 0.08);
+}
+
+.hud-level-tag {
+  background: linear-gradient(135deg, #4E7CFF 0%, #7C5CFF 100%);
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(96, 102, 241, 0.32);
+}
+
+/* 02. Vertical Floating Glass Tool Dock */
+.hud-glass-dock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(238, 245, 255, 0.74) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 26px rgba(20, 42, 104, 0.18),
+    0 1px 3px rgba(20, 42, 104, 0.08);
+}
+
+.hud-dock-item {
+  color: #2B4C9B;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.hud-dock-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.75);
+}
+.hud-dock-item:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.hud-dock-item-active {
+  background: linear-gradient(135deg, #4B7BFF 0%, #6E62F8 55%, #8A54F6 100%);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 12px rgba(98, 92, 244, 0.42);
+}
+
+/* 03. Modern Music-Player Cinema Scrubber */
+.cinema-player-glass {
+  background: linear-gradient(180deg, rgba(16, 26, 54, 0.76) 0%, rgba(12, 20, 44, 0.86) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 24px rgba(8, 14, 34, 0.42);
+}
+
+.cinema-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  outline: none;
+}
+.cinema-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2px solid #6E8BFF;
+  box-shadow: 0 0 8px rgba(110, 139, 255, 0.75);
+  transition: transform 120ms ease;
+}
+.cinema-range:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.cinema-range::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 2px solid #6E8BFF;
+  box-shadow: 0 0 8px rgba(110, 139, 255, 0.75);
+}
+
+/* 04. Bottom Navigation Active Gradient Capsule (no heavy white multi-borders) */
+.hud-nav-pill-active {
+  background: linear-gradient(135deg, #3B82F6 0%, #6366F1 55%, #8B5CF6 100%);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 6px 16px rgba(99, 102, 241, 0.38);
+  transform: translateY(-2px);
+}
+
+.hud-nav-ai-idle {
+  background: linear-gradient(135deg, #EEF3FF 0%, #E4E8FF 100%);
+  color: #4F56D8;
+  box-shadow: 0 4px 12px rgba(79, 86, 216, 0.14);
+}
+
+/* 05. Minimal Frosted Secondary Orbs & Luminous Gradient Hero Action Orb */
+.hud-sub-orb {
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: #2B52B8;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 6px 16px rgba(22, 44, 108, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms ease, box-shadow 140ms ease;
+}
+.hud-sub-orb:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.hud-sub-orb-mint {
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #22C58B 0%, #10B981 100%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 16px rgba(16, 185, 129, 0.45),
+    0 6px 14px rgba(16, 185, 129, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hud-sub-orb-indigo {
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #4B7BFF 0%, #7C5CFF 100%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 16px rgba(108, 99, 255, 0.45),
+    0 6px 14px rgba(108, 99, 255, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hud-hero-orb {
+  border-radius: 9999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  color: #FFFFFF;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 2px rgba(16, 36, 98, 0.28);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease, box-shadow 140ms ease;
+}
+.hud-hero-orb:hover:not(:disabled) {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+.hud-hero-orb:active:not(:disabled) {
+  transform: scale(0.92) translateY(1px);
+}
+
+.hud-hero-orb-start {
+  background: linear-gradient(135deg, #2A85FF 0%, #24B4E8 55%, #2ACFA5 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.45),
+    0 0 22px rgba(42, 175, 232, 0.55),
+    0 8px 20px rgba(32, 118, 224, 0.36);
+}
+
+.hud-hero-orb-next {
+  background: linear-gradient(135deg, #4B7BFF 0%, #735DF9 55%, #A855F7 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.42),
+    0 0 22px rgba(124, 92, 255, 0.56),
+    0 8px 20px rgba(96, 78, 224, 0.36);
+}
+
+.hud-hero-orb-warm {
+  background: linear-gradient(135deg, #FF9E64 0%, #F96B3D 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.44),
+    0 0 22px rgba(249, 107, 61, 0.54),
+    0 8px 20px rgba(226, 86, 40, 0.34);
+}
+
+.hud-hero-orb-mint {
+  background: linear-gradient(135deg, #2DD4BF 0%, #10B981 100%);
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.44),
+    0 0 22px rgba(20, 184, 166, 0.54),
+    0 8px 20px rgba(16, 160, 120, 0.34);
 }
 
 .candy-action-orb {
   border-radius: 9999px;
-  border: 3px solid #FFFFFF;
+  border: 2px solid rgba(255, 255, 255, 0.85);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -557,26 +756,11 @@
   transform: scale(0.92) translateY(2px);
 }
 
-.candy-rail-btn {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(235, 244, 255, 0.96) 100%);
-  color: #275FD0;
-  border: 2.5px solid #FFFFFF;
-  border-radius: 16px;
-  box-shadow:
-    0 0 0 1px rgba(169, 192, 246, 0.75),
-    0 3.5px 0 #B6C7F2,
-    0 7px 14px rgba(48, 78, 162, 0.24);
-  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.candy-rail-btn:active:not(:disabled) {
-  transform: translateY(1.5px) scale(0.95);
-}
-
 .candy-ticker-line {
-  background: rgba(20, 35, 74, 0.76);
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: rgba(16, 28, 58, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
-  box-shadow: 0 3px 10px rgba(12, 24, 56, 0.24);
+  box-shadow: 0 4px 12px rgba(12, 24, 56, 0.22);
 }
 
 .pb-safe {
@@ -592,7 +776,9 @@
   .candy-icon-btn,
   .candy-card,
   .candy-action-orb,
-  .candy-rail-btn,
+  .hud-dock-item,
+  .hud-sub-orb,
+  .hud-hero-orb,
   .animate-sheet-up {
     transition: none;
     animation: none;

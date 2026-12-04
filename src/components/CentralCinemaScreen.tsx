@@ -1147,6 +1147,13 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   /** 按实际渲染宽度（而非浏览器窗口宽度）决定顶栏是否精简，避免桌面端居中竖屏画幅里标题被挤扁 */
   const renderedWidth = isTheaterFocused ? focusWidth : isMini ? miniWidth : screenW;
   const isCompactHeader = isMini || renderedWidth < 520;
+  const displayedPlaySec = seekDraft ?? Math.min(duration, Math.floor(displayTime));
+  const progressPct =
+    duration > 0 ? Math.min(100, Math.max(0, (displayedPlaySec / duration) * 100)) : 0;
+  const biliCurrentSec = biliDraft ?? Math.min(biliRangeMax, Math.floor(displayTime));
+  const biliProgressPct =
+    biliRangeMax > 0 ? Math.min(100, Math.max(0, (biliCurrentSec / biliRangeMax) * 100)) : 0;
+  const showSkipInTopBar = isMini || !showBottomControls;
 
   return (
     <>
@@ -1166,11 +1173,11 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           pipMode || isEmbedded
             ? 'rounded-none border-0 shadow-none'
             : isMini
-            ? 'rounded-2xl border-[3px] border-white shadow-[0_0_0_1.5px_rgba(167,189,244,0.85),0_5px_0_#B5C6F1,0_14px_28px_rgba(44,74,158,0.35)]'
-            : 'rounded-2xl border-4 border-zinc-900 shadow-2xl transition-[box-shadow] duration-200'
+            ? 'rounded-2xl border-[2.5px] border-white/90 shadow-[0_12px_30px_rgba(20,40,98,0.36)]'
+            : 'rounded-2xl border-2 border-white/20 shadow-2xl transition-[box-shadow] duration-200'
         } ${isTheaterFocused ? 'ring-4 ring-white/30' : ''}`}
       >
-        {/* Top Screen Header Strip（小窗模式下整条就是拖动把手；嵌入拱窗时悬浮在吊灯之间的安全区域） */}
+        {/* Top Screen Header Strip（现代音乐播放器精简顶栏：曲目名 + 最多 2 个轻量图标） */}
         <div
           onPointerDown={isMini && !pipMode ? handleMiniPointerDown : undefined}
           onPointerMove={isMini && !pipMode ? handleMiniPointerMove : undefined}
@@ -1189,34 +1196,32 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           }
           className={
             isEmbedded
-              ? `absolute z-30 flex items-center justify-between gap-1.5 rounded-full bg-[#16254A]/88 hover:bg-[#16254A]/95 text-white text-[11px] border border-white/45 shadow-lg transition-colors ${
-                  isCompactHeader ? 'px-2 py-0.5' : 'px-2.5 py-1'
+              ? `absolute z-30 flex items-center justify-between gap-2 rounded-full cinema-player-glass text-white text-[11px] transition-colors ${
+                  isCompactHeader ? 'px-2.5 py-1' : 'px-3 py-1.5'
                 }`
-              : `flex items-center justify-between gap-2 bg-[#17264B]/95 text-white text-xs shrink-0 border-b border-white/15 ${
-                  isMini ? 'px-2.5 py-1.5' : 'px-3 py-1.5'
+              : `flex items-center justify-between gap-2 bg-[#101A36]/94 text-white text-xs shrink-0 border-b border-white/12 ${
+                  isMini ? 'px-2.5 py-1.5' : 'px-3.5 py-2'
                 }`
           }
         >
           <div className="flex items-center gap-1.5 min-w-0">
-            <Radio className="w-3.5 h-3.5 shrink-0" style={{ color: accentColor }} />
-            <span className="font-medium truncate" title={item.title}>
+            <Radio
+              className={`w-3.5 h-3.5 shrink-0 ${videoState.isPlaying ? 'animate-pulse' : 'opacity-70'}`}
+              style={{ color: accentColor }}
+            />
+            <span className="font-semibold tracking-tight truncate text-white/95" title={item.title}>
               {item.title}
             </span>
             {isLiveStream && (
-              <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold tracking-wider flex items-center gap-1 shrink-0">
+              <span className="px-1.5 py-0.5 rounded-full bg-red-500/90 text-white text-[9px] font-bold tracking-wider flex items-center gap-1 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                 LIVE
               </span>
             )}
-            {!isCompactHeader && <span className="text-zinc-400">·</span>}
+            {!isCompactHeader && <span className="text-white/30">·</span>}
             {!isCompactHeader && (
-              <span className="text-zinc-400 truncate">
+              <span className="text-white/60 truncate text-[11px]">
                 控片: {videoState.controllerName || item.addedBy}
-              </span>
-            )}
-            {!canControlProgress && !isCompactHeader && (
-              <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] text-zinc-300 shrink-0">
-                只看
               </span>
             )}
           </div>
@@ -1226,7 +1231,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               activeWidgets.map((w) => (
                 <span
                   key={w.id}
-                  className="px-2 py-0.5 rounded bg-white/10 text-[11px] font-mono tabular-nums text-amber-300"
+                  className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-mono tabular-nums text-amber-300"
                 >
                   {w.renderBadgeText()}
                 </span>
@@ -1236,27 +1241,24 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 type="button"
                 onClick={onOpenQueue}
                 className={`${
-                  isCompactHeader ? 'p-1.5' : 'px-2.5 py-1'
-                } rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer`}
+                  isCompactHeader ? 'w-6 h-6 justify-center' : 'px-2.5 py-1 gap-1'
+                } rounded-full text-white/80 hover:text-white hover:bg-white/14 text-[11px] font-medium inline-flex items-center transition-colors cursor-pointer`}
                 title="打开点播片单"
                 aria-label="打开点播片单"
               >
                 <ListVideo className="w-3.5 h-3.5" />
-                {!isCompactHeader && <span>点播单</span>}
+                {!isCompactHeader && <span>片单</span>}
               </button>
             )}
-            {canSkip && (hasNext || !videoState.isPlaceholder) && (
+            {showSkipInTopBar && canSkip && (hasNext || !videoState.isPlaceholder) && (
               <button
                 type="button"
                 onClick={() => onSkipNext?.()}
-                className={`${
-                  isCompactHeader ? 'p-1.5' : 'px-2.5 py-1'
-                } rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer`}
+                className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
                 title={hasNext ? '跳过当前，播放下一部' : '跳过当前点播视频'}
                 aria-label="跳过当前影片"
               >
                 <SkipForward className="w-3.5 h-3.5" />
-                {!isCompactHeader && <span>跳过</span>}
               </button>
             )}
             {isMini ? (
@@ -1265,7 +1267,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onTogglePip?.()}
-                    className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
+                    className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
                     title="弹出独立悬浮窗（切到别的应用也能看）"
                     aria-label="弹出独立悬浮窗"
                   >
@@ -1276,7 +1278,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                   <button
                     type="button"
                     onClick={onToggleTheaterFocus}
-                    className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
+                    className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
                     title="放大为影院视图"
                     aria-label="放大为影院视图"
                   >
@@ -1286,7 +1288,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleMini?.()}
-                  className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
+                  className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
                   title={pipMode ? '关闭小窗' : '收起小窗，回到房间里的巨幕'}
                   aria-label="关闭小窗"
                 >
@@ -1297,7 +1299,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               <button
                 type="button"
                 onClick={onToggleTheaterFocus}
-                className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
+                className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
                 title={isTheaterFocused ? '返回 2D 空间视图' : '影院放大聚焦'}
                 aria-label={isTheaterFocused ? '返回 2D 空间视图' : '影院放大聚焦'}
               >
@@ -1797,7 +1799,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           />
         )}
 
-        {/* Bottom Synchronized Controls（小窗太窄，藏起来，只留顶栏；嵌入拱窗时悬浮在左右音箱之间） */}
+        {/* Bottom Modern Music-Player Dock（两层结构：上方全宽渐变进度条+两侧时间码，下方居中留白播控） */}
         {showBottomControls && !isMini && (
           <div
             style={
@@ -1805,84 +1807,37 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 ? {
                     left: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
                     right: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
-                    bottom: '2%',
+                    bottom: '2.2%',
                   }
                 : undefined
             }
             className={
               isEmbedded
-                ? 'absolute z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#16254A]/88 hover:bg-[#16254A]/95 text-white text-[11px] border border-white/45 shadow-lg transition-colors'
-                : 'flex items-center gap-2 px-3 py-1.5 bg-[#17264B]/95 text-white text-xs shrink-0 border-t border-white/15'
+                ? 'absolute z-30 flex flex-col gap-1 px-3 py-1.5 rounded-[16px] cinema-player-glass text-white'
+                : 'flex flex-col gap-1.5 px-4 py-2 bg-[#101A36]/95 text-white shrink-0 border-t border-white/12'
             }
           >
-            <button
-              type="button"
-              onClick={() => {
-                if (!canControlProgress) return;
-                const nextAction = videoState.isPlaying ? 'pause' : 'play';
-                if (isYouTube) {
-                  sendYouTubeCmd(nextAction === 'play' ? 'playVideo' : 'pauseVideo');
-                }
-                onVideoControl(nextAction, currentPlaybackTime());
-              }}
-              disabled={!canControlProgress}
-              className={`p-1 rounded transition-colors ${
-                canControlProgress ? 'hover:bg-white/15 cursor-pointer' : 'opacity-40 cursor-not-allowed'
-              }`}
-              aria-label={videoState.isPlaying ? '暂停同步播放' : '开始同步播放'}
-            >
-              {videoState.isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            </button>
-
+            {/* Row 1: Sleek Full-Width Scrubber + Flanking Tabular Timecodes */}
             {isLiveStream ? (
-              <div className="flex-1 flex items-center gap-2 text-[11px] text-zinc-300">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/90 text-white text-[10px] font-bold">
+              <div className="flex items-center justify-between gap-2 text-[10px] text-white/75">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-500/90 text-white text-[9px] font-bold tracking-wider">
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                   LIVE
                 </span>
-                <span className="text-zinc-400 truncate">正在同步观看实时流</span>
+                <span className="flex-1 h-[3px] rounded-full bg-gradient-to-r from-rose-500/80 via-indigo-400/70 to-sky-400/60" />
+                <span className="text-white/65 shrink-0">实时同步</span>
               </div>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!canControlProgress) return;
-                    const nextT = Math.min(Math.max(0, duration - 1), currentPlaybackTime() + skipStepSec);
-                    const el = videoRef.current;
-                    if (isVideoStream && el) {
-                      try {
-                        el.currentTime = nextT;
-                      } catch {
-                        /* ignore */
-                      }
-                    } else if (isYouTube) {
-                      ytLastSeekCommandMsRef.current = Date.now();
-                      ytTimeRef.current = nextT;
-                      sendYouTubeCmd('seekTo', [nextT, true]);
-                    }
-                    onVideoControl('seek', nextT);
-                  }}
-                  disabled={!canControlProgress}
-                  className={`px-1.5 py-0.5 rounded text-[11px] font-mono tabular-nums flex items-center gap-0.5 transition-colors shrink-0 ${
-                    canControlProgress ? 'hover:bg-white/15 cursor-pointer' : 'opacity-40 cursor-not-allowed'
-                  }`}
-                  title={
-                    canControlProgress
-                      ? `快进跳过 ${skipStepSec} 秒（可在点播单中调整跳过选项）`
-                      : `由「${videoState.controllerName || '点播人'}」控片`
-                  }
-                >
-                  <FastForward className="w-3 h-3" />
-                  <span>+{skipStepSec}s</span>
-                </button>
-
+              <div className="flex items-center gap-2">
+                <span className="font-mono tabular-nums text-[10px] text-white/80 min-w-[30px] shrink-0">
+                  {formatSec(displayedPlaySec)}
+                </span>
                 <input
                   type="range"
                   min={0}
                   max={duration}
                   step={1}
-                  value={seekDraft ?? Math.min(duration, Math.floor(displayTime))}
+                  value={displayedPlaySec}
                   onChange={(e) => {
                     if (!canControlProgress) return;
                     const v = Number(e.target.value);
@@ -1907,63 +1862,159 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                     }, 200);
                   }}
                   disabled={!canControlProgress}
-                  className={`flex-1 min-w-[60px] h-1.5 accent-[#2783FF] ${
-                    canControlProgress ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
+                  style={{
+                    background: `linear-gradient(90deg, #60A5FA 0%, #8B5CF6 ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
+                  }}
+                  className={`flex-1 min-w-[60px] cinema-range ${
+                    canControlProgress ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'
                   }`}
+                  aria-label="播放进度"
                 />
-
-                <span className="font-mono tabular-nums text-[11px] text-zinc-300 shrink-0">
-                  {formatSec(displayTime)} / {formatSec(duration)}
+                <span className="font-mono tabular-nums text-[10px] text-white/55 min-w-[30px] text-right shrink-0">
+                  {formatSec(duration)}
                 </span>
-              </>
+              </div>
             )}
 
-            {(isVideoStream || isYouTube) && (
-              <div className="flex items-center gap-1.5 shrink-0">
+            {/* Row 2: Balanced 3-Column Transport Row (Modern Music Player Feel) */}
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              {/* Left slot: +SkipStep chip or Watch-only badge */}
+              <div className="flex items-center justify-start min-w-0">
+                {!isLiveStream && canControlProgress ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!canControlProgress) return;
+                      const nextT = Math.min(Math.max(0, duration - 1), currentPlaybackTime() + skipStepSec);
+                      const el = videoRef.current;
+                      if (isVideoStream && el) {
+                        try {
+                          el.currentTime = nextT;
+                        } catch {
+                          /* ignore */
+                        }
+                      } else if (isYouTube) {
+                        ytLastSeekCommandMsRef.current = Date.now();
+                        ytTimeRef.current = nextT;
+                        sendYouTubeCmd('seekTo', [nextT, true]);
+                      }
+                      onVideoControl('seek', nextT);
+                    }}
+                    className="px-1.5 py-0.5 rounded-full text-[10px] font-mono tabular-nums text-white/75 hover:text-white hover:bg-white/12 inline-flex items-center gap-0.5 transition-colors cursor-pointer shrink-0"
+                    title={`快进跳过 ${skipStepSec} 秒（可在点播单中调整跳过选项）`}
+                  >
+                    <FastForward className="w-3 h-3" />
+                    <span>+{skipStepSec}s</span>
+                  </button>
+                ) : !canControlProgress ? (
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/10 text-[9px] text-white/65 shrink-0">
+                    只看
+                  </span>
+                ) : null}
+              </div>
+
+              {/* Center slot: Hero Play/Pause + Clean SkipForward */}
+              <div className="flex items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
-                    const next = !muted;
-                    setMuted(next);
-                    setAutoplayMuted(false);
-                    const el = videoRef.current;
-                    if (el) {
-                      el.muted = next;
-                      if (!next) el.volume = volume > 0 ? volume : 0.8;
+                    if (!canControlProgress) return;
+                    const nextAction = videoState.isPlaying ? 'pause' : 'play';
+                    if (isYouTube) {
+                      sendYouTubeCmd(nextAction === 'play' ? 'playVideo' : 'pauseVideo');
                     }
+                    onVideoControl(nextAction, currentPlaybackTime());
                   }}
-                  className="p-1 rounded hover:bg-white/15 transition-colors cursor-pointer"
-                  title={muted ? '取消静音' : '静音画面'}
+                  disabled={!canControlProgress}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
+                    canControlProgress
+                      ? 'bg-white text-[#14234A] shadow-[0_2px_10px_rgba(255,255,255,0.32)] hover:scale-105 active:scale-95 cursor-pointer'
+                      : 'bg-white/25 text-white/50 cursor-not-allowed'
+                  }`}
+                  aria-label={videoState.isPlaying ? '暂停同步播放' : '开始同步播放'}
                 >
-                  {muted || volume === 0 ? (
-                    <VolumeX className="w-3.5 h-3.5" />
+                  {videoState.isPlaying ? (
+                    <Pause className="w-3.5 h-3.5 fill-current" />
                   ) : (
-                    <Volume2 className="w-3.5 h-3.5" />
+                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                   )}
                 </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={muted ? 0 : volume}
-                  onChange={(e) => {
-                    const nextVol = Number(e.target.value);
-                    setVolume(nextVol);
-                    localStorage.setItem('koko_cinema_volume', String(nextVol));
-                    if (nextVol > 0 && muted) {
-                      setMuted(false);
-                      setAutoplayMuted(false);
-                      const el = videoRef.current;
-                      if (el) el.muted = false;
-                    }
-                  }}
-                  className="w-12 sm:w-16 h-1 accent-[#2783FF] cursor-pointer hidden sm:block"
-                  aria-label="影院音量"
-                  title={`影院音量 ${Math.round((muted ? 0 : volume) * 100)}%`}
-                />
+
+                {canSkip && (hasNext || !videoState.isPlaceholder) && (
+                  <button
+                    type="button"
+                    onClick={() => onSkipNext?.()}
+                    className="w-6 h-6 rounded-full text-white/85 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
+                    title={hasNext ? '跳过当前，播放下一部' : '跳过当前点播视频'}
+                    aria-label="跳过当前影片"
+                  >
+                    <SkipForward className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
-            )}
+
+              {/* Right slot: Quiet Volume Controls or Sync Tag */}
+              <div className="flex items-center justify-end gap-1.5 min-w-0">
+                {isVideoStream || isYouTube ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !muted;
+                        setMuted(next);
+                        setAutoplayMuted(false);
+                        const el = videoRef.current;
+                        if (el) {
+                          el.muted = next;
+                          if (!next) el.volume = volume > 0 ? volume : 0.8;
+                        }
+                      }}
+                      className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
+                      title={muted ? '取消静音' : '静音画面'}
+                      aria-label={muted ? '取消静音' : '静音画面'}
+                    >
+                      {muted || volume === 0 ? (
+                        <VolumeX className="w-3.5 h-3.5" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    {!isCompactHeader && (
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={muted ? 0 : volume}
+                        onChange={(e) => {
+                          const nextVol = Number(e.target.value);
+                          setVolume(nextVol);
+                          localStorage.setItem('koko_cinema_volume', String(nextVol));
+                          if (nextVol > 0 && muted) {
+                            setMuted(false);
+                            setAutoplayMuted(false);
+                            const el = videoRef.current;
+                            if (el) el.muted = false;
+                          }
+                        }}
+                        style={{
+                          background: `linear-gradient(90deg, #93C5FD 0%, #A78BFA ${
+                            (muted ? 0 : volume) * 100
+                          }%, rgba(255,255,255,0.22) ${(muted ? 0 : volume) * 100}%)`,
+                        }}
+                        className="w-14 cinema-range cursor-pointer"
+                        aria-label="影院音量"
+                        title={`影院音量 ${Math.round((muted ? 0 : volume) * 100)}%`}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[10px] text-white/50 truncate">
+                    {videoState.isPlaying ? '同步放映中' : '已暂停'}
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -1975,17 +2026,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 ? {
                     left: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
                     right: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
-                    bottom: '2%',
+                    bottom: '2.2%',
                   }
                 : undefined
             }
             className={
               isEmbedded
-                ? 'absolute z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#16254A]/88 text-white text-xs border-2 border-white/45 shadow-lg'
-                : 'flex items-center gap-2 px-3 py-1 bg-[#17264B]/95 text-white text-xs shrink-0 border-t border-white/15'
+                ? 'absolute z-30 flex items-center gap-2 px-3 py-1.5 rounded-[16px] cinema-player-glass text-white text-xs'
+                : 'flex items-center gap-2 px-3.5 py-1.5 bg-[#101A36]/95 text-white text-xs shrink-0 border-t border-white/12'
             }
           >
-            <span className="text-[10px] px-1 py-0.5 rounded bg-[#FB7299]/25 text-[#FB7299] font-bold shrink-0 leading-none">
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[#FB7299]/25 text-[#FB7299] font-bold shrink-0 leading-none">
               B站
             </span>
             <input
@@ -1993,17 +2044,20 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               min={0}
               max={biliRangeMax}
               step={1}
-              value={biliDraft ?? Math.min(biliRangeMax, Math.floor(displayTime))}
+              value={biliCurrentSec}
               onChange={(e) => setBiliDraft(Number(e.target.value))}
               disabled={!canControlProgress}
-              className={`flex-1 min-w-[50px] h-1.5 accent-[#FB7299] ${
+              style={{
+                background: `linear-gradient(90deg, #FB7299 0%, #F472B6 ${biliProgressPct}%, rgba(255,255,255,0.22) ${biliProgressPct}%)`,
+              }}
+              className={`flex-1 min-w-[50px] cinema-range ${
                 canControlProgress ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
               }`}
               aria-label="B 站对齐时间轴"
               title="B 站播放器不可控：拖到目标时间点，再点右侧「对齐所有人」"
             />
             <span
-              className="font-mono tabular-nums text-[10px] text-zinc-300 shrink-0"
+              className="font-mono tabular-nums text-[10px] text-white/75 shrink-0"
               title={[
                 item.durationSec && item.durationSec > 0
                   ? `时长 ${formatSec(item.durationSec)}`
@@ -2020,7 +2074,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               type="button"
               onClick={alignBilibili}
               disabled={!canControlProgress}
-              className={`px-2 py-0.5 rounded text-[10px] font-medium shrink-0 transition-colors ${
+              className={`px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 transition-colors ${
                 canControlProgress
                   ? 'bg-[#FB7299] hover:bg-[#e05f84] text-white cursor-pointer'
                   : 'bg-white/10 text-zinc-400 cursor-not-allowed'
@@ -2033,13 +2087,11 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             >
               对齐所有人
             </button>
-            {/* 兜底：万一这条链接没解析出时长（Worker 被 B 站 412、JSONP 又超时），
-                播完就不会自动跳，至少留一个一键跳过的出口，别让人干等着 */}
             {onSkipNext && canSkip && (
               <button
                 type="button"
                 onClick={onSkipNext}
-                className="px-2 py-0.5 rounded text-[10px] font-medium shrink-0 bg-white/10 hover:bg-white/20 text-zinc-200 cursor-pointer transition-colors"
+                className="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 bg-white/12 hover:bg-white/22 text-white/90 cursor-pointer transition-colors"
                 title="直接切到队列下一部"
               >
                 跳过

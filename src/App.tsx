@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bot,
+  ShoppingBag,
   Mic,
   MicOff,
   Megaphone,
@@ -9,18 +9,13 @@ import {
   Map as MapIcon,
   ListVideo,
   UserCog,
-  BookOpen,
   Share2,
   Check,
   Send,
   Power,
   RefreshCw,
   Loader2,
-  PictureInPicture2,
-  Palette,
   ChevronDown,
-  ChevronRight,
-  ChevronLeft,
   Settings,
   Sparkles,
   Armchair,
@@ -69,16 +64,29 @@ import {
   type MetaverseHudContext,
 } from './components/MetaverseCanvas';
 import { MobileJoystick } from './components/MobileJoystick';
+import { DraggableToolDock } from './components/DraggableToolDock';
 import { AvatarEditorModal } from './components/AvatarEditorModal';
 import { VideoQueueDrawer } from './components/VideoQueueDrawer';
 import { SceneEditorModal } from './components/SceneEditorModal';
 import { DeveloperDocsModal } from './components/DeveloperDocsModal';
 import { PixelArtStudio } from './components/PixelArtStudio';
-import { AiDirectorModal } from './components/AiDirectorModal';
+import { ShopModal } from './components/ShopModal';
 import { MobileBottomSheet } from './components/MobileBottomSheet';
 import { MobileSettingsSheet } from './components/MobileSettingsSheet';
+import {
+  canClaimDailyReward,
+  claimDailyReward,
+  getOwnedReactionItems,
+  getTodayDateKey,
+  loadShopState,
+  purchaseShopItem,
+  saveShopState,
+  type ShopItem,
+  type ShopState,
+} from './lib/shopCatalog';
 import { useDocumentPip } from './hooks/useDocumentPip';
 import {
+  computeSocialLevel,
   computeUnreadChatCount,
   findNearestAvailableSeat,
   getVisibleChatTicker,
@@ -146,12 +154,20 @@ export default function App() {
   });
 
   // Plugin Registry Subscription
-  const [, setPluginTick] = useState(0);
+  const [pluginTick, setPluginTick] = useState(0);
   useEffect(() => {
     return pluginRegistry.subscribe(() => setPluginTick((t) => t + 1));
   }, []);
+  const [shopState, setShopState] = useState<ShopState>(() => loadShopState());
+  const hasDailyShopReward = canClaimDailyReward(shopState, getTodayDateKey());
   const allMaps = pluginRegistry.getActiveMaps();
-  const activeReactions = pluginRegistry.getActiveReactions();
+  const activeReactions = useMemo(() => {
+    void pluginTick;
+    const base = pluginRegistry.getActiveReactions();
+    const unlocked = getOwnedReactionItems(shopState.ownedIds);
+    const seen = new Set(base.map((r) => r.emoji));
+    return [...base, ...unlocked.filter((r) => !seen.has(r.emoji))];
+  }, [pluginTick, shopState.ownedIds]);
   const activeAvatarParts = pluginRegistry.getActiveAvatarParts();
   const activeWidgets = pluginRegistry.getActiveWidgets();
   const allPlugins = pluginRegistry.getAllPlugins();
@@ -210,6 +226,7 @@ export default function App() {
     carryHint: null,
     nearbySeatLabel: null,
     isSitting: false,
+    isAutoWalking: false,
     zoom: 0.44,
   });
   /** 画板导出后待挂的画（挂到墙上时塞进 furniture.art） */
@@ -1543,6 +1560,94 @@ export default function App() {
     showToast('点一下房间的墙，把画挂上去');
   };
 
+  const updateShopState = (next: ShopState) => {
+    setShopState(next);
+    saveShopState(next);
+  };
+
+  const handleClaimDailyCoins = () => {
+    const res = claimDailyReward(shopState, getTodayDateKey());
+    if (!res.claimed) {
+      showToast('今日星光币已领取，明天再来吧');
+      return;
+    }
+    updateShopState(res.nextState);
+    showToast(`签到成功！获得 +${res.reward} 星光币`);
+  };
+
+  const handleEquipShopOutfit = (item: ShopItem) => {
+    if (!item.outfit) return;
+    const nextAvatar: AvatarConfig = {
+      ...avatar,
+      hairStyle: item.outfit.hairStyle,
+      eyeStyle: item.outfit.eyeStyle,
+      outfitStyle: item.outfit.outfitStyle,
+      ...(item.outfit.hairColor ? { hairColor: item.outfit.hairColor } : {}),
+      ...(item.outfit.outfitColor ? { outfitColor: item.outfit.outfitColor } : {}),
+    };
+    setAvatar(nextAvatar);
+    localStorage.setItem('koko_avatar', JSON.stringify(nextAvatar));
+    sendGame(
+      JSON.stringify({
+        type: 'player:update_avatar',
+        name: playerName.trim() || '旅人',
+        avatar: nextAvatar,
+      })
+    );
+    showToast(`已换上「${item.name}」`);
+  };
+
+  const handleUseShopReaction = (item: ShopItem) => {
+    if (!item.reaction) return;
+    sendReaction(item.reaction.emoji, item.reaction.label);
+    setActiveSheet(null);
+    showToast(`发送特效表情 ${item.reaction.emoji}`);
+  };
+
+  const handlePlaceShopFurniture = (item: ShopItem) => {
+    if (!item.furniture) return;
+    const me = playersRef.current.find((p) => p.id === localIdRef.current);
+    const px = Math.max(
+      80,
+      Math.min(currentMapTheme.worldWidth - 80, (me?.x ?? currentMapTheme.spawnPoint.x) + 46)
+    );
+    const py = Math.max(
+      180,
+      Math.min(currentMapTheme.worldHeight - 80, (me?.y ?? currentMapTheme.spawnPoint.y) + 28)
+    );
+    const newItem: FurnitureItem = {
+      id: `shop_${item.furniture.furnitureType}_${Date.now().toString(36)}`,
+      type: item.furniture.furnitureType,
+      x: Math.round(px),
+      y: Math.round(py),
+      sittable: item.furniture.sittable,
+      label: item.furniture.label,
+    };
+    const updated = [...furniture, newItem];
+    setFurniture(updated);
+    sendGame(JSON.stringify({ type: 'scene:update', furniture: updated }));
+    setActiveSheet(null);
+    showToast(`已将「${item.name}」摆放到身边`);
+  };
+
+  const handleBuyShopItem = (item: ShopItem) => {
+    const res = purchaseShopItem(shopState, item.id);
+    if (!res.ok) {
+      if (res.reason === 'insufficient_coins') {
+        showToast('星光币不足，可先领取每日签到奖励');
+      }
+      return;
+    }
+    updateShopState(res.nextState);
+    if (item.category === 'outfit') {
+      handleEquipShopOutfit(item);
+    } else if (item.category === 'reaction') {
+      showToast(`已解锁「${item.name}」，已加入快捷表情面板`);
+    } else {
+      showToast(`已兑换「${item.name}」，点“放到身边”即可摆放`);
+    }
+  };
+
   const handleResetFurniture = () => {    const defaults = currentMapTheme.defaultFurniture;
     setFurniture(defaults);
     sendGame(
@@ -1645,14 +1750,16 @@ export default function App() {
     }, 2400);
   };
 
+  const socialLevel = computeSocialLevel(chatHistory.length, videoState.queue.length);
+
   const contextActionBtnClass =
     contextAction.variant === 'warm'
-      ? 'candy-btn-warm'
+      ? 'hud-hero-orb-warm'
       : contextAction.variant === 'next'
-      ? 'candy-btn-next'
+      ? 'hud-hero-orb-next'
       : contextAction.variant === 'mint'
-      ? 'candy-btn-mint'
-      : 'candy-btn-start';
+      ? 'hud-hero-orb-mint'
+      : 'hud-hero-orb-start';
 
   const renderContextActionIcon = () => {
     switch (contextAction.icon) {
@@ -1763,156 +1870,114 @@ export default function App() {
           )}
 
           {/* =================================================================
-              ZONE 1: Top Portrait Mobile Game Header (Compact <= 52px)
+              ZONE 1: Unified Top Glass Info Module (Avatar + Name + Level + Room + Actions)
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && (
-            <header className="absolute top-2.5 inset-x-2.5 z-30 flex items-center justify-between gap-2 pointer-events-none">
-              {/* Left: Player & Room Status Capsule */}
-              <button
-                type="button"
-                onClick={() => openOrToggleSheet('room')}
-                className="pointer-events-auto h-11 pl-1.5 pr-2.5 rounded-full candy-counter flex items-center gap-2 max-w-[58%] min-w-0 cursor-pointer active:translate-y-[1px]"
-                title="房间与连接设置"
-              >
-                <span
-                  className="w-8 h-8 rounded-full border-2 border-white shadow-xs shrink-0 flex items-center justify-center text-white text-xs font-extrabold"
-                  style={{ backgroundColor: avatar.hairColor }}
-                >
-                  {playerName.slice(0, 1)}
-                </span>
-                <div className="min-w-0 text-left leading-tight">
-                  <div className="font-display text-xs font-extrabold text-[#1A4AB4] truncate">
-                    {playerName}
-                  </div>
-                  <div className="text-[10px] font-bold text-[#4B72C4] truncate flex items-center gap-1">
-                    <span className="truncate">{currentMapTheme.name}</span>
-                    {manuallyDisconnected && <span className="text-[#D64258]">· 离线</span>}
-                  </div>
-                </div>
-                <ChevronDown className="w-3.5 h-3.5 text-[#2E6EE0] shrink-0 stroke-[2.8]" />
-              </button>
-
-              {/* Right: Star Online Capsule + Settings + Invite Pebbles */}
-              <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+            <header className="absolute top-2.5 inset-x-2.5 z-30 pointer-events-none">
+              <div className="pointer-events-auto h-[50px] pl-1.5 pr-1.5 rounded-[22px] hud-top-glass flex items-center justify-between gap-2">
+                {/* Left: Integrated Player Profile, Level & Room Status */}
                 <button
                   type="button"
                   onClick={() => openOrToggleSheet('room')}
-                  className="h-10 px-2.5 rounded-full candy-counter flex items-center gap-1 font-display font-extrabold text-xs tabular-nums text-[#1E54C8] cursor-pointer"
-                  title="在线伙伴"
+                  className="flex-1 min-w-0 h-10 pr-2 rounded-[18px] hover:bg-white/60 transition-colors flex items-center gap-2.5 cursor-pointer text-left"
+                  title="房间成员与联机设置"
                 >
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 candy-star-glow shrink-0" aria-hidden="true">
-                    <path
-                      d="M12 2.4l2.75 5.58 6.16.9-4.46 4.35 1.05 6.13L12 16.46l-5.5 2.9 1.05-6.13-4.46-4.35 6.16-.9L12 2.4z"
-                      fill="#FFCA3A"
-                      stroke="#F5931E"
-                      strokeWidth="1.6"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                  <span>{Math.max(1, players.length)}</span>
+                  <span
+                    className="w-9 h-9 rounded-full border-2 border-white shadow-[0_3px_10px_rgba(32,62,148,0.22)] shrink-0 flex items-center justify-center text-white text-xs font-extrabold"
+                    style={{ backgroundColor: avatar.hairColor }}
+                  >
+                    {playerName.slice(0, 1)}
+                  </span>
+                  <div className="min-w-0 flex-1 leading-tight">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-display text-[13px] font-extrabold text-[#17367F] truncate">
+                        {playerName}
+                      </span>
+                      <span className="hud-level-tag px-1.5 py-[1px] rounded-full text-[9px] font-extrabold tabular-nums tracking-tight shrink-0">
+                        Lv.{socialLevel}
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-semibold text-[#5370B3] truncate flex items-center gap-1 mt-0.5">
+                      <span className="truncate">{currentMapTheme.name}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums shrink-0">{Math.max(1, players.length)}人在线</span>
+                      {manuallyDisconnected && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#DC3E55] shrink-0">离线</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#4970C6] shrink-0 stroke-[2.5]" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => openOrToggleSheet('settings')}
-                  className="w-10 h-10 candy-icon-btn flex items-center justify-center cursor-pointer"
-                  title="游戏设置"
-                  aria-label="游戏设置"
-                >
-                  <Settings className="w-4.5 h-4.5 stroke-[2.5]" />
-                </button>
+                {/* Subtle hairline divider inside the unified module */}
+                <span className="w-px h-6 bg-[#98B4EE]/35 shrink-0" aria-hidden="true" />
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    playActionSfx();
-                    copyInviteLink();
-                  }}
-                  className="w-10 h-10 rounded-[14px] candy-btn-start flex items-center justify-center cursor-pointer"
-                  title="复制房间邀请链接"
-                  aria-label="邀请好友"
-                >
-                  {copiedLink ? (
-                    <Check className="w-4.5 h-4.5 stroke-[3]" />
-                  ) : (
-                    <Share2 className="w-4 h-4 stroke-[2.6]" />
-                  )}
-                </button>
+                {/* Right: Flush Integrated Share & Settings Controls */}
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playActionSfx();
+                      copyInviteLink();
+                    }}
+                    className={`w-9 h-9 rounded-[14px] flex items-center justify-center cursor-pointer transition-colors ${
+                      copiedLink
+                        ? 'bg-[#E5FAF2] text-[#119E6E]'
+                        : 'text-[#315BC2] hover:bg-white/75'
+                    }`}
+                    title="复制房间邀请链接"
+                    aria-label="邀请好友"
+                  >
+                    {copiedLink ? (
+                      <Check className="w-4 h-4 stroke-[2.8]" />
+                    ) : (
+                      <Share2 className="w-4 h-4 stroke-[2.3]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openOrToggleSheet('settings')}
+                    className={`w-9 h-9 rounded-[14px] flex items-center justify-center cursor-pointer transition-all ${
+                      activeSheet === 'settings'
+                        ? 'hud-dock-item-active'
+                        : 'text-[#315BC2] hover:bg-white/75'
+                    }`}
+                    title="游戏设置"
+                    aria-label="游戏设置"
+                  >
+                    <Settings className="w-4 h-4 stroke-[2.3]" />
+                  </button>
+                </div>
               </div>
             </header>
           )}
 
           {/* =================================================================
-              ZONE 2: Right Vertical Collapsible Edge Tool Rail
+              ZONE 2: Draggable Floating Glass Tool Dock (Free Drag + Edge Snap + Blue-Purple Active)
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
-            <div className="absolute right-2.5 top-[68px] z-25 flex flex-col items-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  playTapSfx();
-                  setRightRailCollapsed((v) => !v);
-                }}
-                className="w-8 h-8 candy-icon-btn flex items-center justify-center cursor-pointer"
-                title={rightRailCollapsed ? '展开快捷工具栏' : '收起快捷工具栏'}
-                aria-label={rightRailCollapsed ? '展开快捷工具栏' : '收起快捷工具栏'}
-              >
-                {rightRailCollapsed ? (
-                  <ChevronLeft className="w-4 h-4 stroke-[2.8]" />
-                ) : (
-                  <ChevronRight className="w-4 h-4 stroke-[2.8]" />
-                )}
-              </button>
-
-              {!rightRailCollapsed && (
-                <div className="flex flex-col items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleAutoFindSeat}
-                    className="w-10 h-10 candy-rail-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-                    title="一键寻座入座"
-                  >
-                    <Armchair className="w-3.5 h-3.5 text-[#F4872A] stroke-[2.4]" />
-                    <span className="text-[9px] font-extrabold leading-none text-[#255BC7]">找座</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openOrToggleSheet('pixel')}
-                    className="w-10 h-10 candy-rail-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-                    title="像素画板"
-                  >
-                    <Palette className="w-3.5 h-3.5 text-[#259EE0] stroke-[2.4]" />
-                    <span className="text-[9px] font-extrabold leading-none text-[#255BC7]">画板</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTapSfx();
-                      handleToggleMini();
-                    }}
-                    className={`w-10 h-10 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                      isMiniPlayer ? 'rounded-[15px] candy-btn-start' : 'candy-rail-btn'
-                    }`}
-                    title={isMiniPlayer ? '关闭小窗' : '悬浮小窗'}
-                  >
-                    <PictureInPicture2 className="w-3.5 h-3.5 stroke-[2.4]" />
-                    <span className="text-[9px] font-extrabold leading-none">小窗</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => openOrToggleSheet('docs')}
-                    className="w-10 h-10 candy-rail-btn flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-                    title="社区插件与文档"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-[#6B62EC] stroke-[2.4]" />
-                    <span className="text-[9px] font-extrabold leading-none text-[#255BC7]">插件</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            <DraggableToolDock
+              collapsed={rightRailCollapsed}
+              onToggleCollapse={() => {
+                playTapSfx();
+                setRightRailCollapsed((v) => !v);
+              }}
+              isSitting={hudContext.isSitting}
+              isPixelOpen={activeSheet === 'pixel'}
+              isMiniPlayer={isMiniPlayer}
+              isDocsOpen={activeSheet === 'docs'}
+              onFindSeat={handleAutoFindSeat}
+              onTogglePixel={() => openOrToggleSheet('pixel')}
+              onToggleMini={() => {
+                playTapSfx();
+                handleToggleMini();
+              }}
+              onToggleDocs={() => openOrToggleSheet('docs')}
+            />
           )}
 
           {/* Scene Edit Floating Strip */}
@@ -1976,7 +2041,14 @@ export default function App() {
              ================================================================= */}
           {hasEnteredRoom && showJoystick && !isTheaterFocused && !isEditingScene && (
             <div className="absolute left-3.5 bottom-[78px] z-30">
-              <MobileJoystick onVectorChange={setJoystickVec} />
+              <MobileJoystick
+                onVectorChange={setJoystickVec}
+                isAutoWalking={hudContext.isAutoWalking}
+                onTapToMove={(clientX, clientY) =>
+                  canvasControlRef.current?.tapAtClientPoint(clientX, clientY)
+                }
+                onInterruptWalk={() => canvasControlRef.current?.cancelWalk()}
+              />
             </div>
           )}
 
@@ -1985,7 +2057,7 @@ export default function App() {
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
             <div className="absolute right-3.5 bottom-[78px] z-30 flex items-end gap-2.5">
-              {/* Orbiting Secondary Mini-Orbs (Voice Mic + Emoji Wheel) */}
+              {/* Quiet Frosted Secondary Mini-Orbs (Emoji + Spatial Mic) */}
               <div className="flex flex-col items-center gap-2 pb-1">
                 <div className="relative">
                   <button
@@ -1994,13 +2066,13 @@ export default function App() {
                       playTapSfx();
                       setShowEmojiMenu((v) => !v);
                     }}
-                    className={`w-11 h-11 candy-action-orb cursor-pointer ${
-                      showEmojiMenu ? 'candy-btn-next' : 'candy-icon-btn rounded-full'
+                    className={`w-10 h-10 cursor-pointer ${
+                      showEmojiMenu ? 'hud-sub-orb-indigo' : 'hud-sub-orb'
                     }`}
                     title="快捷表情互动"
                     aria-label="快捷表情互动"
                   >
-                    <Smile className="w-5 h-5 stroke-[2.4]" />
+                    <Smile className="w-[18px] h-[18px] stroke-[2.2]" />
                   </button>
 
                   {showEmojiMenu && (
@@ -2009,7 +2081,7 @@ export default function App() {
                         className="fixed inset-0 z-30"
                         onClick={() => setShowEmojiMenu(false)}
                       />
-                      <div className="absolute bottom-13 right-0 z-40 w-64 p-2.5 rounded-3xl candy-popover grid grid-cols-4 gap-1.5">
+                      <div className="absolute bottom-12 right-0 z-40 w-64 p-2.5 rounded-3xl candy-popover grid grid-cols-4 gap-1.5">
                         {activeReactions.map((r) => (
                           <button
                             key={`${r.emoji}-${r.label}`}
@@ -2037,36 +2109,36 @@ export default function App() {
                     playTapSfx();
                     void toggleMic();
                   }}
-                  className={`w-11 h-11 candy-action-orb cursor-pointer relative ${
-                    isMicOn ? 'candy-btn-mint' : 'candy-icon-btn rounded-full'
+                  className={`w-10 h-10 cursor-pointer relative ${
+                    isMicOn ? 'hud-sub-orb-mint' : 'hud-sub-orb'
                   }`}
                   title={isMicOn ? '关闭麦克风' : '开启空间语音'}
                   aria-label={isMicOn ? '关闭麦克风' : '开启空间语音'}
                 >
                   {isMicOn ? (
-                    <Mic className="w-4.5 h-4.5 stroke-[2.6]" />
+                    <Mic className="w-[18px] h-[18px] stroke-[2.4]" />
                   ) : (
-                    <MicOff className="w-4.5 h-4.5 stroke-[2.4]" />
+                    <MicOff className="w-[18px] h-[18px] stroke-[2.2]" />
                   )}
                   {isBroadcasting && (
-                    <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#F97A42] border-2 border-white flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#F97A42] border border-white flex items-center justify-center">
                       <Megaphone className="w-2.5 h-2.5 text-white" />
                     </span>
                   )}
                 </button>
               </div>
 
-              {/* Primary Hero Context Action Orb (60x60) */}
+              {/* Primary Hero Context Action Orb (62x62 Gradient + Ambient Glow Focal Point) */}
               <div className="relative">
                 {cheerBadgeText && contextAction.id === 'cheer' && (
-                  <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full candy-btn-warm text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                  <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full hud-hero-orb-warm text-[11px] font-extrabold tabular-nums whitespace-nowrap text-white">
                     {cheerBadgeText}
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={handlePrimaryActionOrb}
-                  className={`w-15 h-15 candy-action-orb ${contextActionBtnClass} cursor-pointer`}
+                  className={`w-[62px] h-[62px] hud-hero-orb ${contextActionBtnClass} cursor-pointer`}
                   title={contextAction.label}
                   aria-label={contextAction.label}
                 >
@@ -2080,37 +2152,64 @@ export default function App() {
           )}
 
           {/* =================================================================
-              ZONE 4: Fixed Bottom 5-Tab Portrait Mobile Game Navigation Bar
+              ZONE 4: Refined 5-Tab Bottom Navigation Bar (Gradient Active Capsule, No Heavy White Borders)
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && (
             <nav
               aria-label="主功能导航"
-              className="absolute bottom-0 inset-x-0 z-30 candy-bottom-nav px-2 pt-1.5 pb-safe grid grid-cols-5 items-end"
+              className="absolute bottom-0 inset-x-0 z-30 candy-bottom-nav px-2.5 pt-2 pb-safe grid grid-cols-5 items-center gap-1"
             >
               {/* Tab 1: Space / Scene */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('scene')}
-                className={`h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeSheet === 'scene' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
+                className={`h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
+                  activeSheet === null || activeSheet === 'scene'
+                    ? 'hud-nav-pill-active'
+                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
                 }`}
               >
-                <MapIcon className="w-5 h-5 stroke-[2.3]" />
-                <span className="text-[10px] font-extrabold leading-none">空间</span>
+                <MapIcon className="w-[19px] h-[19px] stroke-[2.2]" />
+                <span className="text-[10px] font-bold leading-none">空间</span>
               </button>
 
-              {/* Tab 2: Video Queue */}
+              {/* Tab 2: Starlight Shop */}
               <button
                 type="button"
-                onClick={() => openOrToggleSheet('queue')}
-                className={`relative h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeSheet === 'queue' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
+                onClick={() => openOrToggleSheet('shop')}
+                className={`relative h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
+                  activeSheet === 'shop'
+                    ? 'hud-nav-pill-active'
+                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
                 }`}
               >
                 <div className="relative">
-                  <ListVideo className="w-5 h-5 stroke-[2.3]" />
+                  <ShoppingBag className="w-[19px] h-[19px] stroke-[2.2]" />
+                  {hasDailyShopReward && activeSheet !== 'shop' && (
+                    <span
+                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#F59E0B] ring-1 ring-white"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <span className="text-[10px] font-bold leading-none">商店</span>
+              </button>
+
+              {/* Tab 3 (Center Focal Entry: Video Queue + Embedded AI 点播) */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('queue')}
+                className={`relative h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
+                  activeSheet === 'queue'
+                    ? 'hud-nav-pill-active'
+                    : 'hud-nav-ai-idle hover:brightness-98'
+                }`}
+                aria-label="点播与 AI 点播"
+              >
+                <div className="relative">
+                  <ListVideo className="w-[20px] h-[20px] stroke-[2.3]" />
                   {videoState.queue.length > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#2783FF] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center border border-white">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#3B82F6] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center shadow-xs">
                       {videoState.queue.length}
                     </span>
                   )}
@@ -2118,54 +2217,45 @@ export default function App() {
                 <span className="text-[10px] font-extrabold leading-none">点播</span>
               </button>
 
-              {/* Tab 3 (Center Elevated Featured Gem CTA): AI Director */}
-              <div className="flex flex-col items-center justify-end -mt-4">
-                <button
-                  type="button"
-                  onClick={() => openOrToggleSheet('ai')}
-                  className="w-13 h-13 rounded-[20px] candy-btn-next flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-                  aria-label="AI 导演"
-                >
-                  <Bot className="w-5.5 h-5.5 stroke-[2.5]" />
-                  <span className="text-[9px] font-extrabold leading-none">AI导演</span>
-                </button>
-              </div>
-
               {/* Tab 4: Chat */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('chat')}
-                className={`relative h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeSheet === 'chat' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
+                className={`relative h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
+                  activeSheet === 'chat'
+                    ? 'hud-nav-pill-active'
+                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
                 }`}
               >
                 <div className="relative">
-                  <MessageCircle className="w-5 h-5 stroke-[2.3]" />
+                  <MessageCircle className="w-[19px] h-[19px] stroke-[2.2]" />
                   {unreadChatCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#F97A42] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center border border-white">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#F97A42] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center shadow-xs">
                       {unreadChatCount > 9 ? '9+' : unreadChatCount}
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] font-extrabold leading-none">聊天</span>
+                <span className="text-[10px] font-bold leading-none">聊天</span>
               </button>
 
               {/* Tab 5: Wardrobe / Avatar */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('avatar')}
-                className={`h-12 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeSheet === 'avatar' ? 'text-[#257BFF] bg-[#E8F2FF]' : 'text-[#5574B8]'
+                className={`h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
+                  activeSheet === 'avatar'
+                    ? 'hud-nav-pill-active'
+                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
                 }`}
               >
                 <div className="relative">
-                  <UserCog className="w-5 h-5 stroke-[2.3]" />
+                  <UserCog className="w-[19px] h-[19px] stroke-[2.2]" />
                   <span
-                    className="absolute -bottom-0.5 -right-1 w-2.5 h-2.5 rounded-full border border-white"
+                    className="absolute -bottom-0.5 -right-1 w-2 h-2 rounded-full ring-1 ring-white"
                     style={{ backgroundColor: avatar.hairColor }}
                   />
                 </div>
-                <span className="text-[10px] font-extrabold leading-none">换装</span>
+                <span className="text-[10px] font-bold leading-none">换装</span>
               </button>
             </nav>
           )}
@@ -2496,14 +2586,16 @@ export default function App() {
             onHang={handleHangArt}
           />
 
-          <AiDirectorModal
-            isOpen={activeSheet === 'ai'}
+          <ShopModal
+            isOpen={activeSheet === 'shop'}
+            shopState={shopState}
+            currentAvatar={avatar}
+            onClaimDaily={handleClaimDailyCoins}
+            onBuyItem={handleBuyShopItem}
+            onEquipOutfit={handleEquipShopOutfit}
+            onUseReaction={handleUseShopReaction}
+            onPlaceFurniture={handlePlaceShopFurniture}
             onClose={closeActiveSheet}
-            videoState={videoState}
-            onVideoControl={handleVideoControl}
-            onSkipNext={handleSkipNext}
-            onEnqueueUrl={handleEnqueueUrl}
-            showToast={showToast}
           />
 
           <AvatarEditorModal
@@ -2524,7 +2616,8 @@ export default function App() {
           />
 
           <VideoQueueDrawer
-            isOpen={activeSheet === 'queue'}
+            isOpen={activeSheet === 'queue' || activeSheet === 'ai'}
+            initialTab={activeSheet === 'ai' ? 'ai' : 'queue'}
             videoState={videoState}
             canSkip={canSkipVideo}
             skipStepSec={skipStepSec}
@@ -2534,13 +2627,14 @@ export default function App() {
             onChangeAutoSkipOutroSec={handleChangeAutoSkipOutroSec}
             onSkipCurrent={handleSkipNext}
             onJumpToItem={handleJumpToItem}
+            onVideoControl={handleVideoControl}
             onClose={closeActiveSheet}
-            onOpenAi={() => setActiveSheet('ai')}
             onEnqueueUrl={handleEnqueueUrl}
             onRemoveFromQueue={handleRemoveFromQueue}
             onReplayHistory={(item) => handleEnqueueUrl(item.url, item.title, item)}
             onRemoveHistory={handleRemoveHistory}
             onClearHistory={handleClearHistory}
+            showToast={showToast}
           />
 
           <SceneEditorModal
