@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clampChatBoxPosition,
   clampDockPosition,
   finalizeDockPosition,
+  getDefaultChatBoxPosition,
   getDefaultDockPosition,
   isDockOnLeftSide,
 } from './floatingDock.ts';
@@ -44,3 +46,52 @@ test('finalizeDockPosition magnetically snaps near left/right margins and preser
   assert.equal(midStage.x, 180);
   assert.equal(midStage.y, 300);
 });
+
+test('getDefaultChatBoxPosition rests cleanly in bottom-left above joystick for portrait and wide stages', () => {
+  const portrait = getDefaultChatBoxPosition({
+    stageWidth: 432,
+    stageHeight: 772,
+    boxWidth: 228,
+    boxHeight: 142,
+    isWideDesktop: false,
+    showJoystick: true,
+  });
+  assert.equal(portrait.x, 12);
+  assert.equal(portrait.y, 772 - 142 - 168);
+
+  const wide = getDefaultChatBoxPosition({
+    stageWidth: 1140,
+    stageHeight: 772,
+    boxWidth: 294,
+    boxHeight: 170,
+    isWideDesktop: true,
+    showJoystick: true,
+  });
+  assert.equal(wide.x, 20);
+  assert.equal(wide.y, 772 - 170 - 120);
+});
+
+test('clampChatBoxPosition keeps freely dragged chat box strictly inside safe stage margins', () => {
+  const portraitBounds = {
+    stageWidth: 432,
+    stageHeight: 772,
+    boxWidth: 228,
+    boxHeight: 142,
+    isWideDesktop: false,
+    showJoystick: true,
+  };
+
+  const outTopLeft = clampChatBoxPosition({ x: -120, y: 10 }, portraitBounds);
+  assert.equal(outTopLeft.x, 10);
+  assert.equal(outTopLeft.y, 64);
+
+  const outBottomRight = clampChatBoxPosition({ x: 600, y: 900 }, portraitBounds);
+  assert.equal(outBottomRight.x, 432 - 228 - 10);
+  assert.equal(outBottomRight.y, 772 - 142 - 74);
+
+  // Free mid-stage drop is preserved without snapping away
+  const freeDrop = clampChatBoxPosition({ x: 118, y: 260 }, portraitBounds);
+  assert.equal(freeDrop.x, 118);
+  assert.equal(freeDrop.y, 260);
+});
+

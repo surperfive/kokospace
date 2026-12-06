@@ -211,12 +211,17 @@ export interface FloatingReaction {
   createdAt: number;
 }
 
+export type ChatChannel = 'room' | 'global' | 'dm';
+
 export interface ChatMessage {
   id: string;
   playerId: string;
   playerName: string;
   text: string;
   isSystem?: boolean;
+  channel?: ChatChannel;
+  targetPlayerId?: string;
+  targetPlayerName?: string;
   createdAt: number;
 }
 

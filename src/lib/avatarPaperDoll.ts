@@ -1127,6 +1127,76 @@ export function preloadCorePaperDollAssets() {
   }
 }
 
+const portraitDataUrlCache = new Map<string, string>();
+const MAX_PORTRAIT_CACHE = 48;
+
+export function getAvatarPortraitCacheKey(avatar: AvatarConfig): string {
+  return [
+    avatar.skinColor,
+    normalizeHairId(avatar.hairStyle),
+    avatar.hairColor,
+    normalizeEyeId(avatar.eyeStyle),
+    normalizeOutfitId(avatar.outfitStyle),
+    avatar.outfitColor,
+    normalizeAccessoryId(avatar.accessory),
+    avatar.customLayers?.body ? 'cb' : '',
+    avatar.customLayers?.head ? 'ch' : '',
+    avatar.customLayers?.hairCap ? 'cc' : '',
+  ].join('|');
+}
+
+/**
+ * 渲染角色正面大头贴（96×96 透明 PNG dataURL），供聊天头像、好友气泡等复用。
+ * 仅在所有所需图层均已加载完毕后才缓存，避免缓存半成品。
+ */
+export function renderAvatarPortraitDataUrl(avatar: AvatarConfig): string | null {
+  if (typeof document === 'undefined') return null;
+
+  const key = getAvatarPortraitCacheKey(avatar);
+  const cached = portraitDataUrlCache.get(key);
+  if (cached) return cached;
+
+  const parts = resolvePaperDollParts(avatar, 'down', false, false, false, 0);
+  const bodyReady = getRawPartImage(parts.bodyUrl) !== null;
+  const headReady = getRawPartImage(parts.headUrl) !== null;
+  const hairReady = getRawPartImage(parts.hairUrl) !== null;
+  const backHairReady = !parts.backHairUrl || getRawPartImage(parts.backHairUrl) !== null;
+
+  if (!bodyReady || !headReady || !hairReady || !backHairReady) {
+    return null;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 96;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, 96, 96);
+  ctx.save();
+  // 头部与衣领在 drawPaperDollAvatar 坐标系中位于 y ∈ [-56, -2]，精确居中放大为大头贴
+  ctx.translate(48, 48);
+  ctx.scale(1.66, 1.66);
+  ctx.translate(0, 29.5);
+  const ok = drawPaperDollAvatar(ctx, avatar, 'down', false, false, false, 0, 0, 1, 1);
+  ctx.restore();
+
+  if (!ok) return null;
+
+  try {
+    const dataUrl = canvas.toDataURL('image/png');
+    if (portraitDataUrlCache.size >= MAX_PORTRAIT_CACHE) {
+      const oldestKey = portraitDataUrlCache.keys().next().value;
+      if (oldestKey) portraitDataUrlCache.delete(oldestKey);
+    }
+    portraitDataUrlCache.set(key, dataUrl);
+    return dataUrl;
+  } catch {
+    return null;
+  }
+}
+
 if (typeof window !== 'undefined') {
   preloadCorePaperDollAssets();
 }
+

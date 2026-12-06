@@ -159,8 +159,10 @@ export function computePortraitZoom(
   }
 
   if (hasEmbeddedScreen) {
-    const wideFit = Math.min(w / 1500, h / 1180);
-    return Number(Math.max(0.58, Math.min(0.76, wideFit)).toFixed(2));
+    // Illustrated rooms are ~1600px wide; fill the wide tablet cabinet horizontally
+    // so no bare canvas side strips appear while keeping the full stage and sofas visible.
+    const wideFit = Math.max(w / 1540, h / 1180);
+    return Number(Math.max(0.72, Math.min(0.88, wideFit)).toFixed(2));
   }
 
   return 0.94;

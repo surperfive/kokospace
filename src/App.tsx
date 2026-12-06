@@ -11,10 +11,8 @@ import {
   UserCog,
   Share2,
   Check,
-  Send,
   Power,
   RefreshCw,
-  Loader2,
   ChevronDown,
   Settings,
   Sparkles,
@@ -28,6 +26,7 @@ import {
 } from 'lucide-react';
 import {
   AvatarConfig,
+  ChatChannel,
   ChatMessage,
   FloatingReaction,
   FurnitureItem,
@@ -65,6 +64,7 @@ import {
 } from './components/MetaverseCanvas';
 import { MobileJoystick } from './components/MobileJoystick';
 import { DraggableToolDock } from './components/DraggableToolDock';
+import { BottomLeftChatBox } from './components/BottomLeftChatBox';
 import { AvatarEditorModal } from './components/AvatarEditorModal';
 import { VideoQueueDrawer } from './components/VideoQueueDrawer';
 import { SceneEditorModal } from './components/SceneEditorModal';
@@ -72,7 +72,15 @@ import { DeveloperDocsModal } from './components/DeveloperDocsModal';
 import { PixelArtStudio } from './components/PixelArtStudio';
 import { ShopModal } from './components/ShopModal';
 import { MobileBottomSheet } from './components/MobileBottomSheet';
+import { MobileChatSheet } from './components/MobileChatSheet';
 import { MobileSettingsSheet } from './components/MobileSettingsSheet';
+import {
+  computeChannelUnreadCounts,
+  filterMessagesByChannel,
+  resolveDmRecipients,
+  resolveSelectedDmRecipient,
+  shouldShowSpeechBubble,
+} from './lib/chatChannels';
 import {
   canClaimDailyReward,
   claimDailyReward,
@@ -89,7 +97,6 @@ import {
   computeSocialLevel,
   computeUnreadChatCount,
   findNearestAvailableSeat,
-  getVisibleChatTicker,
   nextCheerStreak,
   QUICK_CHAT_PRESETS,
   resolveContextAction,
@@ -217,6 +224,13 @@ export default function App() {
   });
   const [isWideDesktop, setIsWideDesktop] = useState(false);
   const [rightRailCollapsed, setRightRailCollapsed] = useState(false);
+  const [activeChatChannel, setActiveChatChannel] = useState<ChatChannel>('room');
+  const [selectedDmTargetId, setSelectedDmTargetId] = useState<string | null>(null);
+  const [seenChannelCounts, setSeenChannelCounts] = useState<Record<ChatChannel, number>>({
+    room: 0,
+    global: 1,
+    dm: 0,
+  });
   const [seenChatCount, setSeenChatCount] = useState(0);
   const [cheerStreak, setCheerStreak] = useState<CheerStreakState>({ count: 0, lastAtMs: 0 });
   const [cheerBadgeText, setCheerBadgeText] = useState<string | null>(null);
@@ -860,15 +874,17 @@ export default function App() {
           }
           case 'player:chat': {
             const chatMsg = msg.message as ChatMessage;
-            setChatHistory((prev) => [...prev.slice(-49), chatMsg]);
-            setChatBubbles((prev) => {
-              const next = new Map(prev);
-              next.set(chatMsg.playerId, {
-                text: chatMsg.text,
-                expiresAt: Date.now() + CHAT_BUBBLE_LIFETIME_MS,
+            setChatHistory((prev) => [...prev.slice(-79), chatMsg]);
+            if (shouldShowSpeechBubble(chatMsg)) {
+              setChatBubbles((prev) => {
+                const next = new Map(prev);
+                next.set(chatMsg.playerId, {
+                  text: chatMsg.text,
+                  expiresAt: Date.now() + CHAT_BUBBLE_LIFETIME_MS,
+                });
+                return next;
               });
-              return next;
-            });
+            }
             break;
           }
           case 'video:rejected': {
@@ -1263,23 +1279,40 @@ export default function App() {
     setShowEmojiMenu(false);
   };
 
-  /** 发一条聊天（主聊天框和悬浮窗共用）：里面贴了视频链接就顺手点播 */
-  const handleSendChatText = (raw: string) => {
+  /** 发一条聊天（左下角聊天框、主聊天室和悬浮窗共用）：支持内部/全体/私信频道；贴了视频链接就顺手点播 */
+  const handleSendChatText = (
+    raw: string,
+    channel: ChatChannel = activeChatChannel,
+    target?: { id: string; name: string }
+  ) => {
     const text = raw.trim();
     if (!text) return;
-    sendGame(JSON.stringify({ type: 'player:chat', text }));
-    const link = detectVideoLink(text);
-    if (link) {
-      showToast('识别到视频链接，正在点播…');
-      setChatEnqueueing(true);
-      // 解析要等服务端抓元信息（海外源偶尔要十几秒），期间输入框下方常驻一条状态
-      void handleEnqueueUrl(link.url, link.titleHint).finally(() => setChatEnqueueing(false));
+    const dmTarget =
+      channel === 'dm'
+        ? target ?? resolveSelectedDmRecipient(dmRecipients, selectedDmTargetId)
+        : undefined;
+    sendGame(
+      JSON.stringify({
+        type: 'player:chat',
+        text,
+        channel,
+        ...(dmTarget ? { targetPlayerId: dmTarget.id, targetPlayerName: dmTarget.name } : {}),
+      })
+    );
+    if (channel !== 'dm') {
+      const link = detectVideoLink(text);
+      if (link) {
+        showToast('识别到视频链接，正在点播…');
+        setChatEnqueueing(true);
+        // 解析要等服务端抓元信息（海外源偶尔要十几秒），期间输入框下方常驻一条状态
+        void handleEnqueueUrl(link.url, link.titleHint).finally(() => setChatEnqueueing(false));
+      }
     }
   };
 
   const sendChatMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    handleSendChatText(chatInput);
+    handleSendChatText(chatInput, activeChatChannel);
     setChatInput('');
   };
 
@@ -1720,10 +1753,36 @@ export default function App() {
     seenChatCount,
     activeSheet === 'chat'
   );
-  const liveTickerMessages = useMemo(
-    () => getVisibleChatTicker(chatHistory, 3),
-    [chatHistory]
+  const dmRecipients = useMemo(
+    () => resolveDmRecipients(players, localPlayerId),
+    [players, localPlayerId]
   );
+  const activeDmRecipient = useMemo(
+    () => resolveSelectedDmRecipient(dmRecipients, selectedDmTargetId),
+    [dmRecipients, selectedDmTargetId]
+  );
+  const activeChannelMessages = useMemo(
+    () => filterMessagesByChannel(chatHistory, activeChatChannel, localPlayerId),
+    [chatHistory, activeChatChannel, localPlayerId]
+  );
+  const unreadByChannel = useMemo(
+    () =>
+      computeChannelUnreadCounts(
+        chatHistory,
+        seenChannelCounts,
+        activeChatChannel,
+        localPlayerId
+      ),
+    [chatHistory, seenChannelCounts, activeChatChannel, localPlayerId]
+  );
+
+  // Mark currently active channel's messages as read whenever viewing or switching tabs
+  useEffect(() => {
+    const count = activeChannelMessages.length;
+    setSeenChannelCounts((prev) =>
+      prev[activeChatChannel] === count ? prev : { ...prev, [activeChatChannel]: count }
+    );
+  }, [activeChatChannel, activeChannelMessages.length]);
 
   const handlePrimaryActionOrb = () => {
     if (contextAction.id === 'sit' || contextAction.id === 'stand') {
@@ -1798,19 +1857,24 @@ export default function App() {
 
   return (
     <div className="relative w-full h-[100dvh] candy-sky-bg flex items-center justify-center overflow-hidden">
-      {/* Desktop Outer Stage Ratio Switcher (subtle pill outside the portrait phone frame) */}
-      <button
-        type="button"
-        onClick={() => {
-          playTapSfx();
-          setIsWideDesktop((v) => !v);
-        }}
-        className="hidden sm:flex fixed top-3 right-3 z-20 h-9 px-3.5 rounded-full candy-dock text-[#2358C6] text-xs font-extrabold items-center gap-1.5 cursor-pointer hover:brightness-105"
-        title={isWideDesktop ? '切换回竖屏手游画幅' : '展开桌面宽屏视野'}
-      >
-        {isWideDesktop ? <Smartphone className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-        <span>{isWideDesktop ? '竖屏手游' : '宽屏视野'}</span>
-      </button>
+      {/* Desktop Outer Stage Ratio Switcher (only shown when top info bar is hidden, e.g. welcome screen or theater focus) */}
+      {(!hasEnteredRoom || isTheaterFocused) && (
+        <button
+          type="button"
+          onClick={() => {
+            playTapSfx();
+            setIsWideDesktop((v) => !v);
+          }}
+          className={`${
+            isWideDesktop ? 'flex' : 'hidden min-[540px]:flex'
+          } fixed top-3 right-3 z-50 h-9 px-3.5 rounded-full candy-dock text-[#2358C6] text-xs font-extrabold items-center gap-1.5 cursor-pointer hover:brightness-105`}
+          title={isWideDesktop ? '切换回竖屏手游画幅' : '展开桌面宽屏视野'}
+          aria-label={isWideDesktop ? '切换回竖屏手游画幅' : '展开桌面宽屏视野'}
+        >
+          {isWideDesktop ? <Smartphone className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          <span>{isWideDesktop ? '竖屏' : '宽屏'}</span>
+        </button>
+      )}
 
       {/* Portrait Mobile Game Stage Cabinet */}
       <div className={`mobile-game-stage ${isWideDesktop ? 'mobile-game-stage-wide' : ''}`}>
@@ -1873,8 +1937,16 @@ export default function App() {
               ZONE 1: Unified Top Glass Info Module (Avatar + Name + Level + Room + Actions)
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && (
-            <header className="absolute top-2.5 inset-x-2.5 z-30 pointer-events-none">
-              <div className="pointer-events-auto h-[50px] pl-1.5 pr-1.5 rounded-[22px] hud-top-glass flex items-center justify-between gap-2">
+            <header
+              className={`absolute z-30 pointer-events-none ${
+                isWideDesktop ? 'top-3 inset-x-4' : 'top-2.5 inset-x-2.5'
+              }`}
+            >
+              <div
+                className={`pointer-events-auto h-[50px] pl-1.5 pr-1.5 rounded-[22px] hud-top-glass flex items-center justify-between gap-2 transition-[max-width] duration-200 ${
+                  isWideDesktop ? 'max-w-[500px] mx-auto w-full' : 'w-full'
+                }`}
+              >
                 {/* Left: Integrated Player Profile, Level & Room Status */}
                 <button
                   type="button"
@@ -1915,8 +1987,33 @@ export default function App() {
                 {/* Subtle hairline divider inside the unified module */}
                 <span className="w-px h-6 bg-[#98B4EE]/35 shrink-0" aria-hidden="true" />
 
-                {/* Right: Flush Integrated Share & Settings Controls */}
-                <div className="flex items-center gap-0.5 shrink-0">
+                {/* Right: Unified Wide/Portrait Switch, Share & Settings Controls */}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTapSfx();
+                      setIsWideDesktop((v) => !v);
+                    }}
+                    className={`${
+                      isWideDesktop ? 'flex' : 'hidden min-[540px]:flex'
+                    } h-8 px-2.5 rounded-[13px] bg-[#EEF3FF]/95 border border-[#CFDDFC]/85 text-[#2E58C2] hover:bg-white shadow-[0_2px_6px_rgba(46,90,198,0.1)] text-[11px] font-extrabold items-center gap-1 cursor-pointer transition-all whitespace-nowrap`}
+                    title={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
+                    aria-label={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
+                  >
+                    {isWideDesktop ? (
+                      <>
+                        <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                        <span>竖屏</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>宽屏</span>
+                      </>
+                    )}
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -2007,40 +2104,36 @@ export default function App() {
           )}
 
           {/* =================================================================
-              ZONE 3A: Left-Bottom Live Semi-Transparent Chat Ticker
+              ZONE 3A: Bottom-Left Multi-Channel Frosted Chat Box (内部 / 全体 / 私信)
              ================================================================= */}
-          {hasEnteredRoom &&
-            !isTheaterFocused &&
-            !isEditingScene &&
-            showChatTicker &&
-            liveTickerMessages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => openOrToggleSheet('chat')}
-                className={`absolute left-3 z-25 flex flex-col items-start gap-1 max-w-[54%] text-left cursor-pointer ${
-                  showJoystick ? 'bottom-[172px]' : 'bottom-[82px]'
-                }`}
-                aria-label="实时弹幕预览"
-              >
-                {liveTickerMessages.map((m) => (
-                  <div
-                    key={m.id}
-                    className="candy-ticker-line px-2.5 py-1 rounded-2xl text-[11px] leading-snug max-w-full truncate"
-                  >
-                    {!m.isSystem && (
-                      <span className="font-extrabold text-[#7CC4FF] mr-1">{m.playerName}:</span>
-                    )}
-                    <span className={m.isSystem ? 'text-[#B9D4FF]' : 'text-white'}>{m.text}</span>
-                  </div>
-                ))}
-              </button>
-            )}
+          {hasEnteredRoom && !isTheaterFocused && !isEditingScene && showChatTicker && (
+            <BottomLeftChatBox
+              messages={chatHistory}
+              players={players}
+              localPlayerId={localPlayerId}
+              localAvatar={avatar}
+              activeChannel={activeChatChannel}
+              onChangeChannel={setActiveChatChannel}
+              unreadByChannel={unreadByChannel}
+              dmRecipients={dmRecipients}
+              selectedDmTargetId={selectedDmTargetId}
+              onSelectDmTarget={setSelectedDmTargetId}
+              onSendMessage={handleSendChatText}
+              onOpenFullChat={() => openOrToggleSheet('chat')}
+              isWideDesktop={isWideDesktop}
+              showJoystick={showJoystick}
+            />
+          )}
 
           {/* =================================================================
               ZONE 3B: Lower-Left Virtual Thumbstick (Touch + Mouse Unified)
              ================================================================= */}
           {hasEnteredRoom && showJoystick && !isTheaterFocused && !isEditingScene && (
-            <div className="absolute left-3.5 bottom-[78px] z-30">
+            <div
+              className={`absolute z-30 ${
+                isWideDesktop ? 'left-5 bottom-4' : 'left-3.5 bottom-[78px]'
+              }`}
+            >
               <MobileJoystick
                 onVectorChange={setJoystickVec}
                 isAutoWalking={hudContext.isAutoWalking}
@@ -2056,7 +2149,11 @@ export default function App() {
               ZONE 3C: Lower-Right Portrait Mobile Game Action Cluster
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
-            <div className="absolute right-3.5 bottom-[78px] z-30 flex items-end gap-2.5">
+            <div
+              className={`absolute z-30 flex items-end gap-2.5 ${
+                isWideDesktop ? 'right-5 bottom-4' : 'right-3.5 bottom-[78px]'
+              }`}
+            >
               {/* Quiet Frosted Secondary Mini-Orbs (Emoji + Spatial Mic) */}
               <div className="flex flex-col items-center gap-2 pb-1">
                 <div className="relative">
@@ -2157,14 +2254,18 @@ export default function App() {
           {hasEnteredRoom && !isTheaterFocused && (
             <nav
               aria-label="主功能导航"
-              className="absolute bottom-0 inset-x-0 z-30 candy-bottom-nav px-2.5 pt-2 pb-safe grid grid-cols-5 items-center gap-1"
+              className={
+                isWideDesktop
+                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(452px,calc(100%-256px))] min-w-[260px] z-30 hud-bottom-nav-wide rounded-[22px] px-2.5 py-2 grid grid-cols-5 items-center gap-1'
+                  : 'absolute bottom-0 inset-x-0 z-30 candy-bottom-nav px-2.5 pt-2 pb-safe grid grid-cols-5 items-center gap-1'
+              }
             >
               {/* Tab 1: Space / Scene */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('scene')}
                 className={`h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
-                  activeSheet === null || activeSheet === 'scene'
+                  activeSheet === 'scene'
                     ? 'hud-nav-pill-active'
                     : 'text-[#5A75B2] hover:text-[#2E5BC6]'
                 }`}
@@ -2195,26 +2296,41 @@ export default function App() {
                 <span className="text-[10px] font-bold leading-none">商店</span>
               </button>
 
-              {/* Tab 3 (Center Focal Entry: Video Queue + Embedded AI 点播) */}
+              {/* Tab 3 (Center Raised Hero Medallion: Video Queue + Embedded AI 点播) */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('queue')}
-                className={`relative h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
-                  activeSheet === 'queue'
-                    ? 'hud-nav-pill-active'
-                    : 'hud-nav-ai-idle hover:brightness-98'
-                }`}
+                className="group relative h-11 flex flex-col items-center justify-end pb-[5px] cursor-pointer focus:outline-none"
                 aria-label="点播与 AI 点播"
               >
-                <div className="relative">
-                  <ListVideo className="w-[20px] h-[20px] stroke-[2.3]" />
-                  {videoState.queue.length > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#3B82F6] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center shadow-xs">
+                <span
+                  className={`-mt-7 mb-0.5 w-[48px] h-[48px] hud-nav-center-orb flex items-center justify-center shrink-0 ${
+                    activeSheet === 'queue' ? 'hud-nav-center-orb-active' : ''
+                  }`}
+                >
+                  <ListVideo className="w-[22px] h-[22px] stroke-[2.4] drop-shadow-[0_1px_2px_rgba(24,42,118,0.32)]" />
+                  {videoState.queue.length > 0 ? (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF6847] text-white text-[9.5px] font-extrabold tabular-nums ring-2 ring-white flex items-center justify-center shadow-sm">
                       {videoState.queue.length}
                     </span>
+                  ) : (
+                    <span
+                      className="absolute -top-0.5 -right-0.5 w-[17px] h-[17px] rounded-full bg-gradient-to-br from-[#FFE169] to-[#FF9B38] text-white ring-2 ring-white flex items-center justify-center shadow-xs"
+                      aria-hidden="true"
+                    >
+                      <Sparkles className="w-2.5 h-2.5 stroke-[2.6]" />
+                    </span>
                   )}
-                </div>
-                <span className="text-[10px] font-extrabold leading-none">点播</span>
+                </span>
+                <span
+                  className={`text-[10px] font-extrabold leading-none transition-colors ${
+                    activeSheet === 'queue'
+                      ? 'text-[#247BE5]'
+                      : 'text-[#3159C9] group-hover:text-[#1D48BA]'
+                  }`}
+                >
+                  点播
+                </span>
               </button>
 
               {/* Tab 4: Chat */}
@@ -2275,86 +2391,26 @@ export default function App() {
 
           {/* Chat Bottom Sheet */}
           {hasEnteredRoom && activeSheet === 'chat' && (
-            <MobileBottomSheet
-              title="空间聊天室"
-              subtitle="发消息互动，或直接粘贴视频链接自动点播"
-              icon={<MessageCircle className="w-4.5 h-4.5 text-white" />}
-              height="compact"
+            <MobileChatSheet
+              messages={activeChannelMessages}
+              players={players}
+              localPlayerId={localPlayerId}
+              localAvatar={avatar}
+              activeChannel={activeChatChannel}
+              onChangeChannel={setActiveChatChannel}
+              unreadByChannel={unreadByChannel}
+              dmRecipients={dmRecipients}
+              activeDmRecipient={activeDmRecipient}
+              onSelectDmTarget={setSelectedDmTargetId}
+              chatInput={chatInput}
+              onChangeChatInput={setChatInput}
+              onSubmitChat={sendChatMessage}
+              onSendQuickPhrase={(phrase) => handleSendChatText(phrase, activeChatChannel)}
+              quickPhrases={QUICK_CHAT_PRESETS}
+              chatEnqueueing={chatEnqueueing}
+              chatVideoLink={chatVideoLink}
               onClose={closeActiveSheet}
-              footer={
-                <form onSubmit={sendChatMessage} className="space-y-2">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                    {QUICK_CHAT_PRESETS.map((phrase) => (
-                      <button
-                        key={phrase}
-                        type="button"
-                        onClick={() => {
-                          playTapSfx();
-                          handleSendChatText(phrase);
-                        }}
-                        className="px-2.5 py-1 rounded-full candy-btn-soft text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        {phrase}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      maxLength={300}
-                      placeholder="发消息或贴视频链接…"
-                      className="flex-1 min-w-0 h-11 px-3.5 rounded-full candy-input text-xs font-medium"
-                    />
-                    <button
-                      type="submit"
-                      className="h-11 w-11 rounded-full candy-btn-start flex items-center justify-center shrink-0 cursor-pointer"
-                      aria-label="发送"
-                    >
-                      <Send className="w-4 h-4 stroke-[2.6]" />
-                    </button>
-                  </div>
-                  {chatEnqueueing ? (
-                    <div className="px-1 text-[11px] text-[#2884F8] font-bold flex items-center gap-1.5">
-                      <Loader2 className="w-3 h-3 shrink-0 animate-spin" />
-                      <span className="truncate">正在解析链接并点播…</span>
-                    </div>
-                  ) : chatVideoLink ? (
-                    <div className="px-1 text-[11px] text-[#229EC9] font-bold flex items-center gap-1.5">
-                      <ListVideo className="w-3 h-3 shrink-0" />
-                      <span className="truncate">
-                        检测到视频链接 · 发送后自动入队
-                        {chatVideoLink.titleHint ? `「${chatVideoLink.titleHint}」` : ''}
-                      </span>
-                    </div>
-                  ) : null}
-                </form>
-              }
-            >
-              <div className="p-4 space-y-2.5 text-xs">
-                {chatHistory.length === 0 && (
-                  <div className="py-10 text-center rounded-3xl candy-surface text-[#6B85BE] font-semibold">
-                    打个招呼，或点下方快捷短语破冰吧！
-                  </div>
-                )}
-                {chatHistory.map((m) => (
-                  <div
-                    key={m.id}
-                    className={
-                      m.isSystem
-                        ? 'text-center text-[#7C95C9] text-[11px] py-0.5'
-                        : 'p-2.5 rounded-2xl candy-card text-[#204596] leading-relaxed'
-                    }
-                  >
-                    {!m.isSystem && (
-                      <span className="font-extrabold text-[#2B6CE0] mr-1.5">{m.playerName}</span>
-                    )}
-                    <span>{m.text}</span>
-                  </div>
-                ))}
-              </div>
-            </MobileBottomSheet>
+            />
           )}
 
           {/* Room & Connection Bottom Sheet */}

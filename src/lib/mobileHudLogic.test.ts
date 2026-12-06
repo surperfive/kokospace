@@ -83,9 +83,14 @@ describe('mobileHudLogic', () => {
     const portraitVector = computePortraitZoom(390, 844, false);
     assert.ok(portraitVector >= 0.58 && portraitVector <= 0.76);
 
-    const wideIllustrated = computePortraitZoom(1440, 900, true);
-    assert.ok(wideIllustrated >= 0.58 && wideIllustrated <= 0.76);
-    assert.ok(wideIllustrated > portraitIllustrated);
+    const wideTabletIllustrated = computePortraitZoom(1140, 772, true);
+    assert.ok(wideTabletIllustrated >= 0.72 && wideTabletIllustrated <= 0.88);
+    assert.ok(wideTabletIllustrated * 1600 >= 1140);
+    assert.ok(wideTabletIllustrated > portraitIllustrated);
+
+    const wideDesktopIllustrated = computePortraitZoom(1440, 900, true);
+    assert.ok(wideDesktopIllustrated >= 0.72 && wideDesktopIllustrated <= 0.88);
+    assert.ok(wideDesktopIllustrated > portraitIllustrated);
   });
 
   it('tracks rapid cheer combo streaks and resets after timeout window', () => {

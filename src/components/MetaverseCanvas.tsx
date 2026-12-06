@@ -14,7 +14,11 @@ import {
   VideoState,
 } from '../types/metaverse';
 import { drawChibiAvatar } from '../lib/avatarRenderer';
-import { bubbleVisual } from '../lib/chatBubble';
+import {
+  bubbleVisual,
+  clampSpeechBubblePlacement,
+  sortSpeechBubblesForTopmost,
+} from '../lib/chatBubble';
 import {
   buildDepthRenderOrder,
   isPointBlockedByObstacles,
@@ -211,6 +215,8 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const actorCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bubbleItemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const bubbleTailRefs = useRef<Map<string, SVGSVGElement>>(new Map());
   const [viewport, setViewport] = useState(() => ({
     width: Math.min(window.innerWidth, 432),
     height: window.innerHeight,
@@ -1070,6 +1076,19 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
           const nowMs = Date.now();
           const playerScale = getPlayerWorldScale(theme);
           const npcScale = getNpcWorldScale(theme);
+          const pendingBubbles: Array<{
+            id: string;
+            x: number;
+            y: number;
+            worldScale: number;
+            hairStyle: AvatarConfig['hairStyle'];
+            isMe: boolean;
+            alpha: number;
+            rise: number;
+            scale: number;
+            blurPx: number;
+            extraLiftPx: number;
+          }> = [];
           const drawPlayer = (
             p: PlayerState,
             atX?: number,
@@ -1081,6 +1100,8 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
             const bubbleView = bubble ? bubbleVisual(bubble.text, bubble.expiresAt, nowMs) : null;
             const px = atX ?? p.x;
             const py = atY ?? p.y;
+            const effectiveScale = playerScale * scale;
+            const isMe = p.id === meId;
             drawChibiAvatar(fgCtx, {
               avatar: p.avatar,
               x: px,
@@ -1091,7 +1112,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
               isMicOn: p.isMicOn,
               isBroadcasting: p.isBroadcasting,
               isHost: p.isHost,
-              isMe: p.id === meId,
+              isMe,
               name: p.name,
               timeMs: now,
               speakingLevel: p.speakingLevel,
@@ -1102,8 +1123,26 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
               hideName: piggyback,
               isCarrying: !piggyback && Boolean(p.carryTarget),
               rigKey: p.id,
-              worldScale: playerScale * scale,
+              worldScale: effectiveScale,
+              skipSpeechBubble: true,
             });
+            if (bubbleView && bubbleView.alpha > 0.01) {
+              const carryingRider =
+                !piggyback && Boolean(p.carryTarget) && p.carryTarget !== SCREEN_CARRY_TARGET;
+              pendingBubbles.push({
+                id: p.id,
+                x: px,
+                y: py,
+                worldScale: effectiveScale,
+                hairStyle: p.avatar.hairStyle,
+                isMe,
+                alpha: bubbleView.alpha,
+                rise: bubbleView.rise,
+                scale: bubbleView.scale,
+                blurPx: bubbleView.blurPx,
+                extraLiftPx: carryingRider ? 46 * effectiveScale : 0,
+              });
+            }
           };
 
           // 房间共识时间：所有人算出来的 NPC 位置与动作一致
@@ -1259,6 +1298,65 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
           }
 
           fgCtx.restore();
+
+          // 60fps 同步置顶磨砂玻璃气泡 DOM 位置与透明度（零 React 重渲染开销，真实 backdrop-filter 毛玻璃 + 渐变边框）
+          const orderedBubbles = sortSpeechBubblesForTopmost(pendingBubbles);
+          const activeBubbleMap = new Map<string, { item: (typeof orderedBubbles)[number]; rank: number }>();
+          orderedBubbles.forEach((item, rank) => {
+            activeBubbleMap.set(item.id, { item, rank });
+          });
+
+          const screenBounds = { minX: 0, minY: 0, maxX: cw, maxY: ch };
+          const prefersReducedMotion =
+            typeof window !== 'undefined' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          bubbleItemRefs.current.forEach((el, playerId) => {
+            const match = activeBubbleMap.get(playerId);
+            if (!match || match.item.alpha <= 0.01) {
+              el.style.opacity = '0';
+              el.style.visibility = 'hidden';
+              el.style.filter = '';
+              return;
+            }
+            const { item, rank } = match;
+            const headHeight = item.hairStyle === 'wuxia' ? 86 : 78;
+            const anchorHeadTopWorldY =
+              item.y + 10 - headHeight * item.worldScale - item.extraLiftPx;
+            const screenX = cw / 2 + (item.x - camX) * currentZoom;
+            const screenRise = prefersReducedMotion ? 0 : item.rise;
+            const screenHeadTopY = ch / 2 + (anchorHeadTopWorldY - camY) * currentZoom - screenRise;
+            const bw = el.offsetWidth || 140;
+            const bh = el.offsetHeight || 44;
+
+            const { left, top, tailX } = clampSpeechBubblePlacement(
+              screenX,
+              screenHeadTopY,
+              {
+                width: bw,
+                height: bh,
+                metrics: { borderRadius: 18, tailHeight: 10, tailHalfWidth: 9 },
+              },
+              screenBounds,
+              10
+            );
+
+            const tailOffsetX = Math.round(tailX - left);
+            const effectiveScale = prefersReducedMotion ? 1 : item.scale;
+            const effectiveBlur = prefersReducedMotion ? 0 : item.blurPx;
+
+            el.style.visibility = 'visible';
+            el.style.opacity = item.alpha.toFixed(3);
+            el.style.zIndex = String(item.isMe ? 100 + rank : 10 + rank);
+            // 以底部指向尖角为缩放原点，让气泡真正从角色头顶弹性弹出并缓慢上浮消散
+            el.style.transformOrigin = `${tailOffsetX}px 100%`;
+            el.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0) scale(${effectiveScale.toFixed(4)})`;
+            el.style.filter = effectiveBlur > 0.05 ? `blur(${effectiveBlur.toFixed(2)}px)` : '';
+
+            const tailEl = bubbleTailRefs.current.get(playerId);
+            if (tailEl) {
+              tailEl.style.left = `${tailOffsetX}px`;
+            }
+          });
         }
       }
 
@@ -1450,6 +1548,80 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-[15] w-full h-full block"
       />
+
+      {/* 专属置顶磨砂玻璃说话气泡层（z-[35]，位于人物、摆件、视频、悬浮工具栏与顶底栏之上，面板弹窗 z-40 之下）：真实毛玻璃 + 蓝紫渐变边框 */}
+      <div
+        data-testid="speech-bubble-overlay"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[35] overflow-hidden"
+      >
+        {Array.from(chatBubbles.entries()).map(([playerId, entry], idx) => {
+          const isMe = playerId === localPlayerId;
+          const gradId = `speech-tail-grad-${isMe ? 'me' : 'peer'}-${idx}`;
+          return (
+            <div
+              key={playerId}
+              ref={(node) => {
+                if (node) bubbleItemRefs.current.set(playerId, node);
+                else bubbleItemRefs.current.delete(playerId);
+              }}
+              data-testid="speech-bubble-item"
+              data-speaker-me={isMe ? 'true' : 'false'}
+              style={{ opacity: 0, visibility: 'hidden', willChange: 'transform, opacity' }}
+              className="pointer-events-none absolute top-0 left-0"
+            >
+              <div
+                className={`hud-speech-bubble ${
+                  isMe ? 'hud-speech-bubble-me' : 'hud-speech-bubble-peer'
+                } px-4 py-2.5 min-w-[92px] max-w-[260px] text-center text-[15px] leading-[1.42] font-semibold tracking-[0.01em]`}
+              >
+                <span className="block line-clamp-3">{entry.text}</span>
+              </div>
+              <svg
+                ref={(node) => {
+                  if (node) bubbleTailRefs.current.set(playerId, node);
+                  else bubbleTailRefs.current.delete(playerId);
+                }}
+                width="18"
+                height="10"
+                viewBox="0 0 18 10"
+                className="pointer-events-none absolute -bottom-[8px] -translate-x-1/2 drop-shadow-[0_3px_6px_rgba(34,56,134,0.18)]"
+                style={{ left: '50%' }}
+              >
+                <defs>
+                  <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                    {isMe ? (
+                      <>
+                        <stop offset="0%" stopColor="#4B7BFF" />
+                        <stop offset="52%" stopColor="#735DF9" />
+                        <stop offset="100%" stopColor="#A855F7" />
+                      </>
+                    ) : (
+                      <>
+                        <stop offset="0%" stopColor="rgba(75, 123, 255, 0.88)" />
+                        <stop offset="55%" stopColor="rgba(129, 140, 248, 0.82)" />
+                        <stop offset="100%" stopColor="rgba(255, 255, 255, 0.96)" />
+                      </>
+                    )}
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M1 0 L9 8.5 L17 0 Z"
+                  fill={isMe ? 'rgba(238, 243, 255, 0.88)' : 'rgba(241, 246, 255, 0.84)'}
+                />
+                <path
+                  d="M1 0.5 L9 8.5 L17 0.5"
+                  fill="none"
+                  stroke={`url(#${gradId})`}
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+          );
+        })}
+      </div>
 
       {/*
        * 小窗：和大屏是两个独立实例（同一个节点不可能同时在两个位置）。

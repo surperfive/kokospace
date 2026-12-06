@@ -68,7 +68,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative z-10 w-full ${HEIGHT_CLASSES[height]} flex flex-col rounded-t-[28px] candy-sheet animate-sheet-up overflow-hidden`}
+        className={`relative z-10 w-full max-w-[520px] mx-auto ${HEIGHT_CLASSES[height]} flex flex-col rounded-t-[28px] candy-sheet animate-sheet-up overflow-hidden`}
       >
         {/* Top Grabber Handle */}
         <div className="shrink-0 flex justify-center pt-2.5 pb-1 bg-gradient-to-b from-[#EAF2FF] to-[#EFF5FF]">

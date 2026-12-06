@@ -215,12 +215,17 @@ export interface RoomVideoState {
   isPlaceholder?: boolean;
 }
 
+export type RoomChatChannel = 'room' | 'global' | 'dm';
+
 export interface RoomChatMessage {
   id: string;
   playerId: string;
   playerName: string;
   text: string;
   isSystem?: boolean;
+  channel?: RoomChatChannel;
+  targetPlayerId?: string;
+  targetPlayerName?: string;
   createdAt: number;
 }
 
@@ -447,14 +452,25 @@ export class RoomCore {
       controllerName: '',
       isPlaceholder: true,
     };
+    const bootNow = Date.now();
     this.chatHistory = [
       {
-        id: `sys-${Date.now()}`,
+        id: `sys-${bootNow}`,
         playerId: 'system',
         playerName: 'KokoSpace',
         text: '欢迎来到 2D 共看空间！走近中央舞台可开启全员广播，靠近同伴即可进行空间语音互动。',
         isSystem: true,
-        createdAt: Date.now(),
+        channel: 'room',
+        createdAt: bootNow,
+      },
+      {
+        id: `sys-global-${bootNow}`,
+        playerId: 'system',
+        playerName: '全体广播',
+        text: '全体聊天频道已开启，在这里可以与全服旅人分享片单与此刻心情。',
+        isSystem: true,
+        channel: 'global',
+        createdAt: bootNow + 1,
       },
     ];
   }
@@ -672,15 +688,47 @@ export class RoomCore {
     if (type === 'player:chat') {
       const text = typeof msg.text === 'string' ? msg.text.trim().slice(0, 160) : '';
       if (!text) return [];
+      const rawChannel = msg.channel;
+      const channel: RoomChatChannel =
+        rawChannel === 'global' || rawChannel === 'dm' ? rawChannel : 'room';
+      const targetPlayerId =
+        channel === 'dm' && typeof msg.targetPlayerId === 'string'
+          ? msg.targetPlayerId.trim().slice(0, 64)
+          : undefined;
+      const targetPlayer = targetPlayerId ? this.players.get(targetPlayerId) : undefined;
+      const targetPlayerName =
+        channel === 'dm'
+          ? (targetPlayer?.name ??
+              (typeof msg.targetPlayerName === 'string'
+                ? msg.targetPlayerName.trim().slice(0, 32)
+                : undefined) ??
+              '房间同伴')
+          : undefined;
       const chatMsg: RoomChatMessage = {
         id: `msg_${now}_${Math.random().toString(36).slice(2, 6)}`,
         playerId,
         playerName: me.name,
         text,
+        channel,
+        ...(channel === 'dm' ? { targetPlayerId, targetPlayerName } : {}),
         createdAt: now,
       };
+      if (channel === 'dm') {
+        // 私信不写入公开房间历史，仅发送给发送者与目标玩家
+        const out: Outbound[] = [
+          { kind: 'to', targetId: playerId, payload: { type: 'player:chat', message: chatMsg } },
+        ];
+        if (targetPlayer && targetPlayer.id !== playerId) {
+          out.push({
+            kind: 'to',
+            targetId: targetPlayer.id,
+            payload: { type: 'player:chat', message: chatMsg },
+          });
+        }
+        return out;
+      }
       this.chatHistory.push(chatMsg);
-      if (this.chatHistory.length > 40) this.chatHistory.shift();
+      if (this.chatHistory.length > 60) this.chatHistory.shift();
       return [{ kind: 'all', payload: { type: 'player:chat', message: chatMsg } }];
     }
 

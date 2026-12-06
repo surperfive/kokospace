@@ -59,6 +59,7 @@ export const DraggableToolDock: React.FC<DraggableToolDockProps> = ({
   } | null>(null);
   const suppressNextClickRef = useRef(false);
   const cleanupWindowListenersRef = useRef<(() => void) | null>(null);
+  const snappedRightRef = useRef(true);
 
   const measureBounds = (): DockBoundsInput | null => {
     const el = dockRef.current;
@@ -77,9 +78,13 @@ export const DraggableToolDock: React.FC<DraggableToolDockProps> = ({
     const syncPosition = () => {
       const bounds = measureBounds();
       if (!bounds) return;
+      const rightEdgeX = Math.max(10, bounds.stageWidth - bounds.dockWidth - 10);
       setPos((prev) => {
         const base = prev ?? loadSavedDockPosition() ?? getDefaultDockPosition(bounds);
-        const clamped = clampDockPosition(base, bounds);
+        const adjusted =
+          prev && snappedRightRef.current ? { x: rightEdgeX, y: base.y } : base;
+        const clamped = clampDockPosition(adjusted, bounds);
+        snappedRightRef.current = Math.abs(clamped.x - rightEdgeX) <= 2;
         setOnLeftSide(isDockOnLeftSide(clamped, bounds.dockWidth, bounds.stageWidth));
         return clamped;
       });
@@ -167,6 +172,8 @@ export const DraggableToolDock: React.FC<DraggableToolDockProps> = ({
           { x: drag.startX + dx, y: drag.startY + dy },
           liveBounds
         );
+        const rightEdgeX = Math.max(10, liveBounds.stageWidth - liveBounds.dockWidth - 10);
+        snappedRightRef.current = Math.abs(finalized.x - rightEdgeX) <= 2;
         setPos(finalized);
         setOnLeftSide(isDockOnLeftSide(finalized, liveBounds.dockWidth, liveBounds.stageWidth));
         saveDockPosition(finalized);

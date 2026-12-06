@@ -490,24 +490,25 @@
 }
 
 @media (min-width: 540px) {
-  .mobile-game-stage:not(.mobile-game-stage-wide) {
-    width: min(432px, calc(100vw - 32px));
-    height: min(896px, calc(100dvh - 28px));
-    border-radius: 36px;
+  .mobile-game-stage {
     border: 4.5px solid #FFFFFF;
     box-shadow:
       0 0 0 2px rgba(154, 180, 242, 0.78),
       0 10px 0 #B5C7F3,
       0 28px 64px rgba(46, 78, 168, 0.34);
   }
-}
 
-.mobile-game-stage-wide {
-  width: 100%;
-  height: 100dvh;
-  border-radius: 0;
-  border: 0;
-  box-shadow: none;
+  .mobile-game-stage:not(.mobile-game-stage-wide) {
+    width: min(432px, calc(100vw - 32px));
+    height: min(896px, calc(100dvh - 28px));
+    border-radius: 36px;
+  }
+
+  .mobile-game-stage.mobile-game-stage-wide {
+    width: min(1140px, calc(100vw - 32px));
+    height: min(820px, calc(100dvh - 28px));
+    border-radius: 32px;
+  }
 }
 
 @keyframes candySheetSlideUp {
@@ -544,10 +545,19 @@
     0 -8px 26px rgba(32, 56, 128, 0.12);
 }
 
+.hud-bottom-nav-wide {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 246, 255, 0.91) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 10px 28px rgba(24, 46, 110, 0.18),
+    0 1px 3px rgba(24, 46, 110, 0.08);
+}
+
 /* 01. Unified Top Info Glass Module */
 .hud-top-glass {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(241, 246, 255, 0.82) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.91) 0%, rgba(241, 246, 255, 0.87) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 8px 24px rgba(24, 46, 110, 0.16),
@@ -638,10 +648,54 @@
   transform: translateY(-2px);
 }
 
-.hud-nav-ai-idle {
-  background: linear-gradient(135deg, #EEF3FF 0%, #E4E8FF 100%);
-  color: #4F56D8;
-  box-shadow: 0 4px 12px rgba(79, 86, 216, 0.14);
+.hud-nav-center-orb {
+  position: relative;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #278BFF 0%, #5B6BFF 50%, #9254FF 100%);
+  color: #FFFFFF;
+  border: 3px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -3px 6px rgba(48, 36, 152, 0.24),
+    0 8px 20px rgba(74, 100, 255, 0.42),
+    0 2px 6px rgba(45, 134, 255, 0.28);
+  transition:
+    transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms ease,
+    filter 160ms ease;
+}
+
+.hud-nav-center-orb::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 9px;
+  right: 9px;
+  height: 15px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+}
+
+.hud-nav-center-orb:hover {
+  transform: translateY(-2px) scale(1.045);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -3px 6px rgba(48, 36, 152, 0.24),
+    0 11px 24px rgba(74, 100, 255, 0.5),
+    0 3px 8px rgba(45, 134, 255, 0.34);
+}
+
+.hud-nav-center-orb:active {
+  transform: translateY(0) scale(0.93);
+}
+
+.hud-nav-center-orb-active {
+  background: linear-gradient(135deg, #1E9BFF 0%, #24C4B4 52%, #6D5CFF 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    0 0 0 3px rgba(84, 150, 255, 0.28),
+    0 10px 24px rgba(40, 152, 232, 0.48);
 }
 
 /* 05. Minimal Frosted Secondary Orbs & Luminous Gradient Hero Action Orb */
@@ -763,6 +817,110 @@
   box-shadow: 0 4px 12px rgba(12, 24, 56, 0.22);
 }
 
+/* 05B. Bottom-Left Multi-Channel Frosted Chat Box (Zero backdrop-filter over 60fps Canvas2D) */
+.hud-chat-box {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8) 0%, rgba(240, 246, 255, 0.74) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 8px 22px rgba(24, 46, 110, 0.14),
+    0 1px 3px rgba(24, 46, 110, 0.08);
+}
+
+.hud-chat-tab-room {
+  background: linear-gradient(135deg, #4B7BFF 0%, #7C5CFF 100%);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(84, 98, 244, 0.34);
+}
+
+.hud-chat-tab-global {
+  background: linear-gradient(135deg, #2188F6 0%, #22C3A7 100%);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(34, 170, 198, 0.32);
+}
+
+.hud-chat-tab-dm {
+  background: linear-gradient(135deg, #EC5E9E 0%, #8E56F5 100%);
+  color: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(196, 88, 192, 0.34);
+}
+
+.hud-chat-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.hud-chat-scroll::-webkit-scrollbar-thumb {
+  background: rgba(122, 148, 212, 0.42);
+  border-radius: 9999px;
+}
+.hud-chat-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 06. Topmost Frosted-Glass Speech Bubble with Luminous Gradient Border */
+.hud-speech-bubble {
+  position: relative;
+  border-radius: 18px;
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  color: #1D3168;
+  line-break: strict;
+  word-break: break-word;
+  isolation: isolate;
+}
+
+.hud-speech-bubble::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.75px;
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+.hud-speech-bubble-me {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(241, 245, 255, 0.74) 55%,
+    rgba(235, 238, 255, 0.78) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(124, 92, 255, 0.14),
+    0 10px 26px rgba(34, 56, 134, 0.24),
+    0 0 18px rgba(108, 99, 255, 0.2);
+}
+
+.hud-speech-bubble-me::before {
+  background: linear-gradient(135deg, #4B7BFF 0%, #735DF9 52%, #A855F7 100%);
+}
+
+.hud-speech-bubble-peer {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(239, 246, 255, 0.72) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.94),
+    0 10px 24px rgba(24, 46, 110, 0.2),
+    0 0 14px rgba(96, 165, 250, 0.16);
+}
+
+.hud-speech-bubble-peer::before {
+  background: linear-gradient(
+    135deg,
+    rgba(75, 123, 255, 0.88) 0%,
+    rgba(129, 140, 248, 0.82) 55%,
+    rgba(255, 255, 255, 0.96) 100%
+  );
+}
+
 .pb-safe {
   padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
@@ -786,6 +944,98 @@
   }
 }
 
+/* 07. Modern Game Chat Bubbles (Avatars + Left/Right Directional Speech Bubbles) */
+@keyframes game-chat-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.game-chat-bubble-in {
+  animation: game-chat-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.game-chat-sys-pill {
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(235, 243, 255, 0.94) 0%, rgba(226, 237, 255, 0.88) 100%);
+  border: 1px solid rgba(196, 216, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.game-chat-bubble-peer {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7FAFF 100%);
+  border: 1px solid #D7E5FF;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 4px 12px rgba(34, 66, 148, 0.08);
+}
+
+.game-chat-bubble-peer-global {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1FCFA 100%);
+  border: 1px solid #C5EEE6;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 4px 12px rgba(18, 138, 128, 0.09);
+}
+
+.game-chat-bubble-peer-dm {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF5FA 100%);
+  border: 1px solid #F2D2E6;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 4px 12px rgba(186, 70, 140, 0.1);
+}
+
+.game-chat-bubble-me-room {
+  background: linear-gradient(135deg, #4B7DFF 0%, #6D5DFC 100%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 6px 16px rgba(75, 110, 255, 0.28);
+}
+
+.game-chat-bubble-me-global {
+  background: linear-gradient(135deg, #27B8E8 0%, #1DC4A2 100%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 6px 16px rgba(28, 178, 186, 0.28);
+}
+
+.game-chat-bubble-me-dm {
+  background: linear-gradient(135deg, #EC5E9E 0%, #8E56F5 100%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 6px 16px rgba(196, 88, 192, 0.3);
+}
+
+.game-chat-send-room {
+  background: linear-gradient(135deg, #4B7DFF 0%, #6D5DFC 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    0 6px 14px rgba(75, 110, 255, 0.34);
+}
+
+.game-chat-send-global {
+  background: linear-gradient(135deg, #27B8E8 0%, #1DC4A2 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    0 6px 14px rgba(28, 178, 186, 0.34);
+}
+
+.game-chat-send-dm {
+  background: linear-gradient(135deg, #EC5E9E 0%, #8E56F5 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45),
+    0 6px 14px rgba(196, 88, 192, 0.34);
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -793,3 +1043,4 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
