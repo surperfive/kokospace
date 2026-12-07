@@ -3,6 +3,7 @@ import { Trash2, Check, Palette, RotateCcw, Map as MapIcon } from 'lucide-react'
 import { FurnitureType, MapId, MapThemeDefinition } from '../types/metaverse';
 import type { LocalScenePreset } from '../lib/scenePresets';
 import { MobileBottomSheet } from './MobileBottomSheet';
+import { SlidingTabTrack } from './SlidingTabTrack';
 import { playTapSfx, playActionSfx } from '../lib/mobileGameSfx';
 
 interface SceneEditorModalProps {
@@ -113,44 +114,17 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
     >
       {/* Sticky Segmented Tabs */}
       <div className="sticky top-0 z-10 px-4 py-2.5 border-b border-[#DCE7FF] bg-[#F2F7FF]">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-full candy-tab-track">
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('maps');
-            }}
-            className={`py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              tab === 'maps' ? 'candy-tab-active' : 'text-[#3968C6]'
-            }`}
-          >
-            地图 · {maps.length}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('furniture');
-            }}
-            className={`py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              tab === 'furniture' ? 'candy-tab-active' : 'text-[#3968C6]'
-            }`}
-          >
-            家具布置
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('presets');
-            }}
-            className={`py-2 rounded-full text-xs font-bold transition-all tabular-nums cursor-pointer ${
-              tab === 'presets' ? 'candy-tab-active' : 'text-[#3968C6]'
-            }`}
-          >
-            方案 · {savedScenes.length}
-          </button>
-        </div>
+        <SlidingTabTrack
+          ariaLabel="空间装修分类"
+          activeId={tab}
+          onChange={setTab}
+          buttonBaseClassName="py-2 text-xs font-bold tabular-nums"
+          items={[
+            { id: 'maps', content: <>地图 · {maps.length}</> },
+            { id: 'furniture', content: '家具布置' },
+            { id: 'presets', content: <>方案 · {savedScenes.length}</> },
+          ]}
+        />
       </div>
 
       <div className="p-4">

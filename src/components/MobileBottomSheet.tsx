@@ -79,7 +79,10 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         <div className="shrink-0 px-4 pt-1 pb-3 candy-header-strip flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             {icon && (
-              <div className="w-9 h-9 rounded-2xl candy-btn-start flex items-center justify-center shrink-0">
+              <div
+                data-testid="sheet-header-icon"
+                className="w-9 h-9 rounded-[13px] candy-header-icon-badge flex items-center justify-center shrink-0 [&>svg]:w-[22px] [&>svg]:h-[22px] [&>svg]:stroke-[2.2]"
+              >
                 {icon}
               </div>
             )}

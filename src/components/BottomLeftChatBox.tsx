@@ -29,6 +29,7 @@ import {
 } from '../lib/floatingDock';
 import { playTapSfx } from '../lib/mobileGameSfx';
 import { ChatAvatarBadge } from './ChatAvatarBadge';
+import { SlidingTabTrack } from './SlidingTabTrack';
 
 interface BottomLeftChatBoxProps {
   messages: ChatMessage[];
@@ -406,37 +407,34 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
             className="w-3.5 h-3.5 text-[#7A95CC] shrink-0"
             aria-hidden="true"
           />
-          <div role="tablist" aria-label="聊天频道切换" className="flex items-center gap-0.5 min-w-0">
-            {CHAT_CHANNELS.map((ch) => {
+          <SlidingTabTrack
+            ariaLabel="聊天频道切换"
+            activeId={activeChannel}
+            onChange={onChangeChannel}
+            padPx={2}
+            trackClassName="rounded-full bg-[#E6EFFF]/85 min-w-[116px]"
+            buttonBaseClassName="h-[22px] px-2 text-[10px] font-extrabold"
+            items={CHAT_CHANNELS.map((ch) => {
               const isActive = ch.id === activeChannel;
               const unread = unreadByChannel[ch.id] ?? 0;
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => {
-                    playTapSfx();
-                    onChangeChannel(ch.id);
-                  }}
-                  className={`relative h-[24px] px-2 rounded-full text-[10px] font-extrabold transition-all cursor-pointer whitespace-nowrap flex items-center gap-0.5 ${
-                    isActive
-                      ? TAB_ACTIVE_CLASS[ch.id]
-                      : 'text-[#4E6CB1] hover:bg-white/75 hover:text-[#234EA8]'
-                  }`}
-                >
-                  <span>{ch.shortLabel}</span>
-                  {unread > 0 && !isActive && (
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-[#F97A42] shrink-0"
-                      aria-label={`${ch.fullLabel}有${unread}条未读`}
-                    />
-                  )}
-                </button>
-              );
+              return {
+                id: ch.id,
+                activeIndicatorClass: TAB_ACTIVE_CLASS[ch.id],
+                inactiveTextClass: 'text-[#4E6CB1] hover:text-[#234EA8]',
+                content: (
+                  <>
+                    <span>{ch.shortLabel}</span>
+                    {unread > 0 && !isActive && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#F97A42] shrink-0"
+                        aria-label={`${ch.fullLabel}有${unread}条未读`}
+                      />
+                    )}
+                  </>
+                ),
+              };
             })}
-          </div>
+          />
         </div>
 
         <div className="flex items-center gap-0.5 shrink-0">
@@ -507,14 +505,14 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
         ref={listRef}
         data-testid="bottom-left-chat-feed"
         data-chat-scroll="true"
-        className={`hud-chat-scroll overflow-y-auto overscroll-contain px-2 py-1.5 space-y-1.5 ${
+        className={`hud-chat-scroll overflow-y-auto overscroll-contain px-2 py-1 space-y-1 ${
           isWideDesktop ? 'h-[112px]' : 'h-[82px]'
         }`}
       >
         {visibleMessages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center gap-1 px-2 text-[#6B85BE]">
             <MessageCircle className="w-3.5 h-3.5 opacity-65" />
-            <span className="text-[10.5px] font-semibold leading-snug">
+            <span className="text-[10px] font-semibold leading-snug">
               {channelMeta.emptyHint}
             </span>
           </div>
@@ -523,9 +521,9 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
             if (msg.isSystem) {
               return (
                 <div key={msg.id} className="flex justify-center">
-                  <div className="game-chat-sys-pill inline-flex items-start gap-1 max-w-[96%] px-2 py-0.5 text-[9.5px] font-semibold leading-[1.35] text-[#526FB3]">
-                    <Sparkles className="w-2.5 h-2.5 text-[#5F86F6] shrink-0 mt-[2px]" />
-                    <span className="break-words">{msg.text}</span>
+                  <div className="game-chat-sys-pill inline-flex items-start gap-1 max-w-[94%] px-2 py-[2px] text-[9px] font-semibold leading-[1.3] text-[#526FB3]">
+                    <Sparkles className="w-2.5 h-2.5 text-[#5F86F6] shrink-0 mt-[1.5px]" />
+                    <span className="[overflow-wrap:anywhere]">{msg.text}</span>
                   </div>
                 </div>
               );
@@ -559,12 +557,12 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
                 />
 
                 <div
-                  className={`flex flex-col max-w-[78%] min-w-0 ${
+                  className={`flex flex-col max-w-[70%] min-w-0 ${
                     isMine ? 'items-end' : 'items-start'
                   }`}
                 >
                   <span
-                    className={`text-[9px] font-extrabold leading-none mb-0.5 px-0.5 truncate max-w-full ${
+                    className={`text-[8.5px] font-bold leading-none mb-[2px] px-0.5 truncate max-w-full ${
                       activeChannel === 'dm'
                         ? 'text-[#B93B7E]'
                         : isMine
@@ -581,10 +579,11 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
                         : msg.playerName}
                   </span>
                   <div
-                    className={`px-2.5 py-1 text-[10.5px] font-medium leading-[1.36] break-words ${
+                    data-testid="mini-chat-bubble"
+                    className={`max-w-full px-2 py-[3px] text-[10px] font-medium leading-[1.3] [overflow-wrap:anywhere] ${
                       isMine
-                        ? `${MINI_MY_BUBBLE_CLASS[activeChannel]} rounded-[13px] rounded-tr-[4px] text-white`
-                        : `${MINI_PEER_BUBBLE_CLASS[activeChannel]} rounded-[13px] rounded-tl-[4px] text-[#1D3570]`
+                        ? `${MINI_MY_BUBBLE_CLASS[activeChannel]} rounded-[10px] rounded-tr-[3px] text-white`
+                        : `${MINI_PEER_BUBBLE_CLASS[activeChannel]} rounded-[10px] rounded-tl-[3px] text-[#1D3570]`
                     }`}
                   >
                     {msg.text}

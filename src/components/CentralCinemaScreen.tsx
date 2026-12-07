@@ -21,6 +21,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { MapThemeDefinition, StageWidgetPlugin, VideoState } from '../types/metaverse';
+import { computeEmbeddedBarLayout } from '../lib/cinemaOverlayLayout';
 
 interface CentralCinemaScreenProps {
   videoState: VideoState;
@@ -1154,6 +1155,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   const biliProgressPct =
     biliRangeMax > 0 ? Math.min(100, Math.max(0, (biliCurrentSec / biliRangeMax) * 100)) : 0;
   const showSkipInTopBar = isMini || !showBottomControls;
+  const embeddedBarLayout = isEmbedded
+    ? computeEmbeddedBarLayout({
+        screenLeft,
+        screenTop,
+        screenWidth: screenW,
+        viewportWidth: viewport.width,
+        isCompactHeader,
+        topSideInsetPct: frameOverlay?.topSideInsetPct ?? 16,
+        bottomSideInsetPct: frameOverlay?.bottomSideInsetPct ?? 9.5,
+      })
+    : null;
 
   return (
     <>
@@ -1169,7 +1181,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           ...containerStyle,
           backgroundColor: isEmbedded ? '#0F172A' : frameColor,
         }}
-        className={`group overflow-hidden flex flex-col select-none ${
+        className={`group ${
+          isEmbedded ? 'overflow-visible' : 'overflow-hidden'
+        } flex flex-col select-none ${
           pipMode || isEmbedded
             ? 'rounded-none border-0 shadow-none'
             : isMini
@@ -1177,8 +1191,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             : 'rounded-2xl border-2 border-white/20 shadow-2xl transition-[box-shadow] duration-200'
         } ${isTheaterFocused ? 'ring-4 ring-white/30' : ''}`}
       >
-        {/* Top Screen Header Strip（现代音乐播放器精简顶栏：曲目名 + 最多 2 个轻量图标） */}
+        {/* Top Screen Header Strip（嵌入模式上移至屏幕上方拱框处，且水平/顶部自动夹紧在安全可视区内） */}
         <div
+          data-testid="cinema-top-bar"
           onPointerDown={isMini && !pipMode ? handleMiniPointerDown : undefined}
           onPointerMove={isMini && !pipMode ? handleMiniPointerMove : undefined}
           onPointerUp={isMini && !pipMode ? endMiniDrag : undefined}
@@ -1186,18 +1201,20 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           style={
             isMini && !pipMode
               ? { touchAction: 'none', cursor: 'grab' }
-              : isEmbedded
+              : isEmbedded && embeddedBarLayout
               ? {
-                  top: `${frameOverlay?.topInsetPct ?? 6.5}%`,
-                  left: `${frameOverlay?.topSideInsetPct ?? 16.5}%`,
-                  right: `${frameOverlay?.topSideInsetPct ?? 16.5}%`,
+                  left: `${embeddedBarLayout.topBar.leftPx}px`,
+                  right: `${embeddedBarLayout.topBar.rightPx}px`,
+                  ...(embeddedBarLayout.topBar.bottomCss
+                    ? { bottom: embeddedBarLayout.topBar.bottomCss }
+                    : { top: `${embeddedBarLayout.topBar.topPx ?? 0}px` }),
                 }
               : undefined
           }
           className={
             isEmbedded
               ? `absolute z-30 flex items-center justify-between gap-2 rounded-full cinema-player-glass text-white text-[11px] transition-colors ${
-                  isCompactHeader ? 'px-2.5 py-1' : 'px-3 py-1.5'
+                  isCompactHeader ? 'px-2.5 py-0.5' : 'px-3 py-1.5'
                 }`
               : `flex items-center justify-between gap-2 bg-[#101A36]/94 text-white text-xs shrink-0 border-b border-white/12 ${
                   isMini ? 'px-2.5 py-1.5' : 'px-3.5 py-2'
@@ -1314,7 +1331,10 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         </div>
 
         {/* Media Viewport */}
-        <div className="relative flex-1 bg-zinc-950 overflow-hidden">
+        <div
+          data-testid="cinema-video-viewport"
+          className="relative flex-1 bg-zinc-950 overflow-hidden"
+        >
           {item.sourceType === 'builtin' && (
             <canvas
               ref={builtinCanvasRef}
@@ -1799,15 +1819,16 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           />
         )}
 
-        {/* Bottom Modern Music-Player Dock（两层结构：上方全宽渐变进度条+两侧时间码，下方居中留白播控） */}
+        {/* Bottom Modern Music-Player Dock（嵌入模式移至屏幕底缘下方，避免遮挡字幕与原生控条） */}
         {showBottomControls && !isMini && (
           <div
+            data-testid="cinema-bottom-bar"
             style={
-              isEmbedded
+              isEmbedded && embeddedBarLayout
                 ? {
-                    left: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
-                    right: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
-                    bottom: '2.2%',
+                    left: `${embeddedBarLayout.bottomBar.leftPx}px`,
+                    right: `${embeddedBarLayout.bottomBar.rightPx}px`,
+                    top: embeddedBarLayout.bottomBar.topCss,
                   }
                 : undefined
             }
@@ -2018,15 +2039,16 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           </div>
         )}
 
-        {/* B 站专用对齐条：播放器是黑盒，只能靠重建 iframe 对齐起播点 */}
+        {/* B 站专用对齐条：嵌入模式移至屏幕底缘下方，不遮挡 B 站字幕与原生控制栏 */}
         {isBilibili && (
           <div
+            data-testid="cinema-bottom-bar"
             style={
-              isEmbedded
+              isEmbedded && embeddedBarLayout
                 ? {
-                    left: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
-                    right: `${frameOverlay?.bottomSideInsetPct ?? 9.5}%`,
-                    bottom: '2.2%',
+                    left: `${embeddedBarLayout.bottomBar.leftPx}px`,
+                    right: `${embeddedBarLayout.bottomBar.rightPx}px`,
+                    top: embeddedBarLayout.bottomBar.topCss,
                   }
                 : undefined
             }

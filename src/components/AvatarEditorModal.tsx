@@ -4,6 +4,7 @@ import { AvatarConfig, AvatarPartPluginItem, CustomAvatarLayers } from '../types
 import { DEFAULT_AVATAR, HAIR_PALETTE, OUTFIT_PALETTE, SKIN_PALETTE } from '../data/maps';
 import { AvatarPreviewCanvas, type PreviewPoseMode } from './AvatarPreviewCanvas';
 import { MobileBottomSheet } from './MobileBottomSheet';
+import { SlidingTabTrack } from './SlidingTabTrack';
 import { playTapSfx, playActionSfx } from '../lib/mobileGameSfx';
 
 interface AvatarEditorModalProps {
@@ -219,30 +220,18 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
       </div>
 
       {/* 4-Tab Wardrobe Bar */}
-      <div className="grid grid-cols-4 gap-1 p-1 rounded-full candy-tab-track">
-        {(
-          [
-            { id: 'preset', label: '套装' },
-            { id: 'hair', label: '发型' },
-            { id: 'eyes', label: '五官' },
-            { id: 'outfit', label: '穿搭' },
-          ] as const
-        ).map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setActiveTab(t.id);
-            }}
-            className={`py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              activeTab === t.id ? 'candy-tab-active' : 'text-[#3968C6]'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <SlidingTabTrack
+        ariaLabel="换装分类切换"
+        activeId={activeTab}
+        onChange={setActiveTab}
+        buttonBaseClassName="py-1.5 text-xs font-bold"
+        items={[
+          { id: 'preset', content: '套装' },
+          { id: 'hair', content: '发型' },
+          { id: 'eyes', content: '五官' },
+          { id: 'outfit', content: '穿搭' },
+        ]}
+      />
 
       {/* Tab Content */}
       {activeTab === 'preset' && (
@@ -572,40 +561,24 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
           {/* Compact Turn & Pose Strip */}
           <div className="w-full max-w-[330px] flex items-center gap-2">
-            <div className="flex-1 grid grid-cols-4 gap-0.5 p-0.5 candy-tab-track rounded-full">
-              {DIR_OPTIONS.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setPreviewDir(d.id);
-                  }}
-                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    previewDir === d.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
-                  }`}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex-1 grid grid-cols-3 gap-0.5 p-0.5 candy-tab-track rounded-full">
-              {POSE_OPTIONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setPreviewMode(m.id);
-                  }}
-                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    previewMode === m.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+            <SlidingTabTrack
+              ariaLabel="预览朝向"
+              activeId={previewDir}
+              onChange={setPreviewDir}
+              padPx={2}
+              trackClassName="flex-1 candy-tab-track rounded-full"
+              buttonBaseClassName="py-1 text-[11px] font-bold"
+              items={DIR_OPTIONS.map((d) => ({ id: d.id, content: d.label }))}
+            />
+            <SlidingTabTrack
+              ariaLabel="预览动作"
+              activeId={previewMode}
+              onChange={setPreviewMode}
+              padPx={2}
+              trackClassName="flex-1 candy-tab-track rounded-full"
+              buttonBaseClassName="py-1 text-[11px] font-bold"
+              items={POSE_OPTIONS.map((m) => ({ id: m.id, content: m.label }))}
+            />
           </div>
         </div>
 
@@ -696,40 +669,22 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
             />
           </div>
           <div className="flex-1 min-w-0 space-y-2">
-            <div className="grid grid-cols-4 gap-1 p-0.5 candy-tab-track rounded-full">
-              {DIR_OPTIONS.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setPreviewDir(d.id);
-                  }}
-                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    previewDir === d.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
-                  }`}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-            <div className="grid grid-cols-3 gap-1 p-0.5 candy-tab-track rounded-full">
-              {POSE_OPTIONS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    playTapSfx();
-                    setPreviewMode(m.id);
-                  }}
-                  className={`py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    previewMode === m.id ? 'candy-tab-active' : 'text-[#3B6BC8]'
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
+            <SlidingTabTrack
+              ariaLabel="预览朝向"
+              activeId={previewDir}
+              onChange={setPreviewDir}
+              padPx={2}
+              buttonBaseClassName="py-1 text-[11px] font-bold"
+              items={DIR_OPTIONS.map((d) => ({ id: d.id, content: d.label }))}
+            />
+            <SlidingTabTrack
+              ariaLabel="预览动作"
+              activeId={previewMode}
+              onChange={setPreviewMode}
+              padPx={2}
+              buttonBaseClassName="py-1 text-[11px] font-bold"
+              items={POSE_OPTIONS.map((m) => ({ id: m.id, content: m.label }))}
+            />
           </div>
         </div>
 

@@ -3,6 +3,7 @@ import { Code2, Puzzle, Layers, Copy, Check } from 'lucide-react';
 import { KokoPlugin } from '../types/metaverse';
 import { CandyToggle } from './CandyToggle';
 import { MobileBottomSheet } from './MobileBottomSheet';
+import { SlidingTabTrack } from './SlidingTabTrack';
 import { playTapSfx } from '../lib/mobileGameSfx';
 
 interface DeveloperDocsModalProps {
@@ -63,47 +64,44 @@ export const DeveloperDocsModal: React.FC<DeveloperDocsModalProps> = ({
       onClose={onClose}
     >
       <div className="sticky top-0 z-10 px-4 py-2.5 bg-[#F3F8FF] border-b border-[#DCE7FC]">
-        <div className="candy-tab-track p-1 rounded-full grid grid-cols-3 gap-1">
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('plugins');
-            }}
-            className={`py-2 text-xs font-bold rounded-full flex items-center justify-center gap-1 cursor-pointer ${
-              tab === 'plugins' ? 'candy-tab-active' : 'text-[#4D6EAE]'
-            }`}
-          >
-            <Puzzle className="w-3.5 h-3.5" />
-            插件
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('architecture');
-            }}
-            className={`py-2 text-xs font-bold rounded-full flex items-center justify-center gap-1 cursor-pointer ${
-              tab === 'architecture' ? 'candy-tab-active' : 'text-[#4D6EAE]'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            架构
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('sdk');
-            }}
-            className={`py-2 text-xs font-bold rounded-full flex items-center justify-center gap-1 cursor-pointer ${
-              tab === 'sdk' ? 'candy-tab-active' : 'text-[#4D6EAE]'
-            }`}
-          >
-            <Code2 className="w-3.5 h-3.5" />
-            SDK
-          </button>
-        </div>
+        <SlidingTabTrack
+          ariaLabel="扩展插件中心切换"
+          activeId={tab}
+          onChange={setTab}
+          buttonBaseClassName="py-2 text-xs font-bold"
+          items={[
+            {
+              id: 'plugins',
+              inactiveTextClass: 'text-[#4D6EAE] hover:text-[#234EA8]',
+              content: (
+                <>
+                  <Puzzle className="w-3.5 h-3.5" />
+                  <span>插件</span>
+                </>
+              ),
+            },
+            {
+              id: 'architecture',
+              inactiveTextClass: 'text-[#4D6EAE] hover:text-[#234EA8]',
+              content: (
+                <>
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>架构</span>
+                </>
+              ),
+            },
+            {
+              id: 'sdk',
+              inactiveTextClass: 'text-[#4D6EAE] hover:text-[#234EA8]',
+              content: (
+                <>
+                  <Code2 className="w-3.5 h-3.5" />
+                  <span>SDK</span>
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
 
       <div className="p-4 space-y-4 text-xs text-[#2A52A4]">

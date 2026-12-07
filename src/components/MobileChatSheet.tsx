@@ -13,6 +13,7 @@ import {
 import { playTapSfx } from '../lib/mobileGameSfx';
 import { ChatAvatarBadge } from './ChatAvatarBadge';
 import { MobileBottomSheet } from './MobileBottomSheet';
+import { SlidingTabTrack } from './SlidingTabTrack';
 
 interface DetectedChatVideoLink {
   url: string;
@@ -171,44 +172,38 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
       <div className="flex flex-col min-h-full">
         {/* Sticky Channel Switcher + Optional DM Target Strip */}
         <div className="sticky top-0 z-10 px-4 pt-3 pb-2.5 bg-[#F6F9FF]/96 border-b border-[#E3ECFD] space-y-2">
-          <div
-            role="tablist"
-            aria-label="空间聊天频道"
-            className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#E6EFFF] shadow-[inset_0_1px_2px_rgba(32,64,148,0.08)]"
-          >
-            {CHAT_CHANNELS.map((ch) => {
+          <SlidingTabTrack
+            ariaLabel="空间聊天频道"
+            activeId={activeChannel}
+            onChange={onChangeChannel}
+            trackClassName="rounded-2xl bg-[#E6EFFF] shadow-[inset_0_1px_2px_rgba(32,64,148,0.08)]"
+            indicatorRadiusClass="rounded-xl"
+            buttonBaseClassName="h-8 text-[11.5px] font-extrabold"
+            items={CHAT_CHANNELS.map((ch) => {
               const selected = ch.id === activeChannel;
               const unread = unreadByChannel[ch.id] ?? 0;
-              const activeClass =
-                ch.id === 'room'
-                  ? 'hud-chat-tab-room'
-                  : ch.id === 'global'
-                    ? 'hud-chat-tab-global'
-                    : 'hud-chat-tab-dm';
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => {
-                    playTapSfx();
-                    onChangeChannel(ch.id);
-                  }}
-                  className={`h-8 rounded-xl text-[11.5px] font-extrabold flex items-center justify-center gap-1 cursor-pointer transition-all ${
-                    selected ? activeClass : 'text-[#4B68AD] hover:bg-white/65'
-                  }`}
-                >
-                  <span>{ch.fullLabel}</span>
-                  {unread > 0 && !selected && (
-                    <span className="min-w-4 h-4 px-1 rounded-full bg-[#F97A42] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center">
-                      {unread > 9 ? '9+' : unread}
-                    </span>
-                  )}
-                </button>
-              );
+              return {
+                id: ch.id,
+                activeIndicatorClass:
+                  ch.id === 'room'
+                    ? 'hud-chat-tab-room'
+                    : ch.id === 'global'
+                      ? 'hud-chat-tab-global'
+                      : 'hud-chat-tab-dm',
+                inactiveTextClass: 'text-[#4B68AD] hover:text-[#234EA8]',
+                content: (
+                  <>
+                    <span>{ch.fullLabel}</span>
+                    {unread > 0 && !selected && (
+                      <span className="min-w-4 h-4 px-1 rounded-full bg-[#F97A42] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center">
+                        {unread > 9 ? '9+' : unread}
+                      </span>
+                    )}
+                  </>
+                ),
+              };
             })}
-          </div>
+          />
 
           {activeChannel === 'dm' && (
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
@@ -251,7 +246,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
         {/* Modern Game Chat Message Stream (Avatars + Left/Right Directional Speech Bubbles) */}
         <div
           data-testid="full-chat-message-list"
-          className="flex-1 px-4 py-3.5 space-y-3.5 text-xs"
+          className="flex-1 px-3.5 py-2.5 space-y-2.5 text-xs"
         >
           {messages.length === 0 && (
             <div className="py-10 px-6 text-center rounded-3xl candy-surface text-[#6B85BE] font-semibold flex flex-col items-center gap-2">
@@ -272,15 +267,15 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                 <React.Fragment key={msg.id}>
                   {showDivider && timeLabel && (
                     <div className="flex justify-center">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#E6EEFF]/80 text-[#728CC2] text-[10px] font-bold tabular-nums">
+                      <span className="px-2 py-0.5 rounded-full bg-[#E6EEFF]/80 text-[#728CC2] text-[9.5px] font-bold tabular-nums">
                         {timeLabel}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-center px-2">
-                    <div className="game-chat-sys-pill inline-flex items-start gap-1.5 max-w-[92%] px-3.5 py-1.5 text-[11px] font-semibold leading-relaxed text-[#4C6AB0] text-center">
-                      <Sparkles className="w-3.5 h-3.5 text-[#5F86F6] shrink-0 mt-0.5" />
-                      <span>{msg.text}</span>
+                    <div className="game-chat-sys-pill inline-flex items-start gap-1.5 max-w-[90%] px-3 py-1 text-[10.5px] font-semibold leading-snug text-[#4C6AB0] text-center">
+                      <Sparkles className="w-3 h-3 text-[#5F86F6] shrink-0 mt-0.5" />
+                      <span className="[overflow-wrap:anywhere]">{msg.text}</span>
                     </div>
                   </div>
                 </React.Fragment>
@@ -301,7 +296,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
               <React.Fragment key={msg.id}>
                 {showDivider && timeLabel && (
                   <div className="flex justify-center">
-                    <span className="px-2.5 py-0.5 rounded-full bg-[#E6EEFF]/80 text-[#728CC2] text-[10px] font-bold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full bg-[#E6EEFF]/80 text-[#728CC2] text-[9.5px] font-bold tabular-nums">
                       {timeLabel}
                     </span>
                   </div>
@@ -309,7 +304,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
 
                 <div
                   data-chat-side={isMine ? 'right' : 'left'}
-                  className={`flex items-start gap-2.5 game-chat-bubble-in ${
+                  className={`flex items-start gap-2 game-chat-bubble-in ${
                     isMine ? 'flex-row-reverse' : 'flex-row'
                   }`}
                 >
@@ -329,17 +324,17 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
 
                   {/* Sender Header + Directional Speech Bubble */}
                   <div
-                    className={`flex flex-col max-w-[76%] min-w-0 ${
+                    className={`flex flex-col max-w-[70%] min-w-0 ${
                       isMine ? 'items-end' : 'items-start'
                     }`}
                   >
                     <div
-                      className={`flex items-center gap-1.5 mb-1 px-1 ${
+                      className={`flex items-center gap-1 mb-0.5 px-0.5 ${
                         isMine ? 'flex-row-reverse' : 'flex-row'
                       }`}
                     >
                       <span
-                        className={`text-[11px] font-extrabold truncate max-w-[140px] ${
+                        className={`text-[10.5px] font-extrabold truncate max-w-[140px] ${
                           ch === 'dm'
                             ? 'text-[#B93B7E]'
                             : isMine
@@ -357,27 +352,27 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                       </span>
 
                       {avatarInfo.isHost && (
-                        <span className="px-1.5 py-[1px] rounded-full bg-gradient-to-r from-[#FFF2CC] to-[#FFE2A6] text-[#B86A08] border border-[#F5CD79] text-[9px] font-extrabold leading-tight">
+                        <span className="px-1.5 py-[1px] rounded-full bg-gradient-to-r from-[#FFF2CC] to-[#FFE2A6] text-[#B86A08] border border-[#F5CD79] text-[8.5px] font-extrabold leading-tight">
                           房主
                         </span>
                       )}
                       {avatarInfo.isCompanion && (
-                        <span className="px-1.5 py-[1px] rounded-full bg-[#F2E9FF] text-[#7A4CE0] border border-[#DFCFFF] text-[9px] font-extrabold leading-tight">
+                        <span className="px-1.5 py-[1px] rounded-full bg-[#F2E9FF] text-[#7A4CE0] border border-[#DFCFFF] text-[8.5px] font-extrabold leading-tight">
                           伙伴
                         </span>
                       )}
                       {ch === 'global' && (
-                        <span className="px-1.5 py-[1px] rounded-full bg-[#E1F7F4] text-[#0E8F7B] text-[9px] font-extrabold leading-tight">
+                        <span className="px-1.5 py-[1px] rounded-full bg-[#E1F7F4] text-[#0E8F7B] text-[8.5px] font-extrabold leading-tight">
                           全体
                         </span>
                       )}
                       {ch === 'dm' && (
-                        <span className="px-1.5 py-[1px] rounded-full bg-[#FBE7F3] text-[#C23B82] text-[9px] font-extrabold leading-tight">
+                        <span className="px-1.5 py-[1px] rounded-full bg-[#FBE7F3] text-[#C23B82] text-[8.5px] font-extrabold leading-tight">
                           私密
                         </span>
                       )}
                       {timeLabel && (
-                        <span className="text-[9.5px] font-semibold text-[#8CA3D2] tabular-nums">
+                        <span className="text-[9px] font-semibold text-[#8CA3D2] tabular-nums">
                           {timeLabel}
                         </span>
                       )}
@@ -385,10 +380,11 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
 
                     {/* Speech Bubble */}
                     <div
-                      className={`relative px-3.5 py-2.5 text-[12.5px] font-medium leading-[1.48] break-words ${
+                      data-testid="full-chat-bubble"
+                      className={`relative max-w-full px-2.5 py-1.5 text-[11.5px] font-medium leading-[1.4] [overflow-wrap:anywhere] ${
                         isMine
-                          ? `${CHANNEL_MY_BUBBLE_CLASS[ch]} rounded-[18px] rounded-tr-[5px] text-white`
-                          : `${CHANNEL_PEER_BUBBLE_CLASS[ch]} rounded-[18px] rounded-tl-[5px] text-[#1D3570]`
+                          ? `${CHANNEL_MY_BUBBLE_CLASS[ch]} rounded-[14px] rounded-tr-[4px] text-white`
+                          : `${CHANNEL_PEER_BUBBLE_CLASS[ch]} rounded-[14px] rounded-tl-[4px] text-[#1D3570]`
                       }`}
                     >
                       {msg.text}

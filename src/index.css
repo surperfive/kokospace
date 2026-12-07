@@ -294,6 +294,14 @@
     0 3px 8px rgba(42, 122, 232, 0.24);
 }
 
+/* Sheet Header Icon Badge: slimmer white rim, flat crisp look with no shadow */
+.candy-header-icon-badge {
+  background: linear-gradient(120deg, #2783FF 0%, #24A9E6 52%, #2BCBA4 100%);
+  color: #FFFFFF;
+  border: 1.5px solid #FFFFFF;
+  box-shadow: none;
+}
+
 /* Secondary Featured CTA: Royal Blue -> Orchid Violet (Reference: NEXT) */
 .candy-btn-next {
   background: linear-gradient(95deg, #2C7EFF 0%, #6B62EC 55%, #B45CD9 100%);
@@ -925,6 +933,37 @@
   padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
 
+/* Smooth Spring-Sliding Pill Indicator for Segmented Tab Switchers */
+.sliding-tab-thumb {
+  will-change: transform;
+  transition:
+    transform 320ms cubic-bezier(0.32, 1.24, 0.58, 1),
+    background 240ms ease,
+    box-shadow 240ms ease;
+}
+
+/* Understated Translucent-Gray HUD Toast Notification */
+@keyframes hudToastIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hud-toast-pill {
+  background: rgba(42, 46, 56, 0.72);
+  color: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: hudToastIn 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .candy-btn-start,
   .candy-btn-next,
@@ -941,6 +980,14 @@
     transition: none;
     animation: none;
     transform: none !important;
+  }
+
+  .sliding-tab-thumb {
+    transition: none;
+  }
+
+  .hud-toast-pill {
+    animation: none;
   }
 }
 

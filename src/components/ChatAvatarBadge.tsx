@@ -27,16 +27,16 @@ const SIZE_STYLES: Record<
     badge: 'hidden',
   },
   sm: {
-    box: 'w-[24px] h-[24px]',
-    ring: 'ring-[1.5px] ring-white shadow-[0_2px_6px_rgba(32,64,148,0.18)]',
-    initialText: 'text-[10px]',
+    box: 'w-[20px] h-[20px]',
+    ring: 'ring-[1.5px] ring-white shadow-[0_1.5px_4px_rgba(32,64,148,0.16)]',
+    initialText: 'text-[9px]',
     badge: 'hidden',
   },
   md: {
-    box: 'w-[38px] h-[38px]',
-    ring: 'ring-2 ring-white shadow-[0_4px_12px_rgba(34,68,154,0.2)]',
-    initialText: 'text-[14px]',
-    badge: 'w-4 h-4',
+    box: 'w-[32px] h-[32px]',
+    ring: 'ring-[1.5px] ring-white shadow-[0_3px_9px_rgba(34,68,154,0.18)]',
+    initialText: 'text-[12px]',
+    badge: 'w-3.5 h-3.5',
   },
 };
 

@@ -2377,10 +2377,15 @@ export default function App() {
           )}
 
           {/* =================================================================
-              In-Stage Toast Notification (Floating above bottom dock)
+              In-Stage Toast Notification (Subtle Translucent Gray Pill)
              ================================================================= */}
           {toastMsg && (
-            <div className="pointer-events-none absolute top-[62px] left-1/2 -translate-x-1/2 z-50 max-w-[88%] px-4 py-2 rounded-full candy-btn-next text-xs font-extrabold text-center truncate">
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="hud-toast"
+              className="pointer-events-none absolute top-[62px] left-1/2 -translate-x-1/2 z-50 max-w-[84%] px-3.5 py-1.5 rounded-full hud-toast-pill text-[11px] font-medium tracking-[0.01em] text-center truncate"
+            >
               {toastMsg}
             </div>
           )}

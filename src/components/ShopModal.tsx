@@ -11,6 +11,7 @@ import {
   type ShopState,
 } from '../lib/shopCatalog';
 import { MobileBottomSheet } from './MobileBottomSheet';
+import { SlidingTabTrack } from './SlidingTabTrack';
 import { playActionSfx, playTapSfx } from '../lib/mobileGameSfx';
 
 interface ShopModalProps {
@@ -119,26 +120,17 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
       {/* Category Segmented Tabs */}
       <div className="sticky top-0 z-10 px-3.5 py-2 border-b border-[#DCE7FF] bg-[#F4F8FF]">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-full candy-tab-track">
-          {CATEGORY_TABS.map((t) => {
-            const active = category === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  playTapSfx();
-                  setCategory(t.id);
-                }}
-                className={`py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
-                  active ? 'hud-dock-item-active' : 'text-[#3968C6]'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
+        <SlidingTabTrack
+          ariaLabel="商店分类切换"
+          activeId={category}
+          onChange={setCategory}
+          indicatorClassName="hud-dock-item-active"
+          buttonBaseClassName="py-2 text-xs font-bold"
+          items={CATEGORY_TABS.map((t) => ({
+            id: t.id,
+            content: t.label,
+          }))}
+        />
       </div>
 
       {/* 2-Column Product Showcase Grid */}

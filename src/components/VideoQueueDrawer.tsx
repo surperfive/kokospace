@@ -14,6 +14,7 @@ import { VideoState } from '../types/metaverse';
 import { formatHistoryTime, type WatchHistoryItem } from '../lib/watchHistory';
 import { MobileBottomSheet } from './MobileBottomSheet';
 import { AiDirectorModal } from './AiDirectorModal';
+import { SlidingTabTrack } from './SlidingTabTrack';
 import { playTapSfx, playActionSfx } from '../lib/mobileGameSfx';
 
 interface VideoQueueDrawerProps {
@@ -120,6 +121,45 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
       height="tall"
       onClose={onClose}
     >
+      {/* Segmented Tabs (4 tabs with smooth spring-sliding pill indicator, anchored at top so switching tabs never jumps vertically) */}
+      <div className="sticky top-0 z-10 px-3.5 py-2.5 border-b border-[#DCE7FF] bg-[#F4F8FF]">
+        <SlidingTabTrack
+          ariaLabel="点播面板切换"
+          activeId={tab}
+          onChange={setTab}
+          buttonBaseClassName="py-2 text-[11px] font-bold tabular-nums"
+          items={[
+            {
+              id: 'queue',
+              content: <>队列·{videoState.queue.length}</>,
+              activeIndicatorClass: 'candy-tab-active',
+            },
+            {
+              id: 'ai',
+              content: (
+                <>
+                  <Bot className="w-3.5 h-3.5 shrink-0" />
+                  <span>AI点播</span>
+                </>
+              ),
+              activeIndicatorClass: 'hud-dock-item-active',
+              inactiveTextClass: 'text-[#5552D6] hover:text-[#3A35BF]',
+              buttonClassName: 'font-extrabold',
+            },
+            {
+              id: 'history',
+              content: <>历史·{history.length}</>,
+              activeIndicatorClass: 'candy-tab-active',
+            },
+            {
+              id: 'settings',
+              content: <>偏好</>,
+              activeIndicatorClass: 'candy-tab-active',
+            },
+          ]}
+        />
+      </div>
+
       {/* Quick Enqueue Bar (shown on queue/history/settings; AI tab has its own smart command bar) */}
       {tab !== 'ai' && (
         <div className="p-3.5 border-b border-[#DCE7FF] bg-[#EDF4FF] space-y-2">
@@ -178,61 +218,6 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
           )}
         </div>
       )}
-
-      {/* Segmented Tabs (4 tabs with embedded AI 点播) */}
-      <div className="sticky top-0 z-10 px-3.5 py-2.5 border-b border-[#DCE7FF] bg-[#F4F8FF]">
-        <div className="grid grid-cols-4 gap-1 p-1 rounded-full candy-tab-track">
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('queue');
-            }}
-            className={`py-2 rounded-full text-[11px] font-bold transition-all tabular-nums cursor-pointer ${
-              tab === 'queue' ? 'candy-tab-active' : 'text-[#3968C6]'
-            }`}
-          >
-            队列·{videoState.queue.length}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('ai');
-            }}
-            className={`py-2 rounded-full text-[11px] font-extrabold transition-all inline-flex items-center justify-center gap-1 cursor-pointer ${
-              tab === 'ai' ? 'hud-dock-item-active' : 'text-[#5552D6]'
-            }`}
-          >
-            <Bot className="w-3.5 h-3.5 shrink-0" />
-            <span>AI点播</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('history');
-            }}
-            className={`py-2 rounded-full text-[11px] font-bold transition-all tabular-nums cursor-pointer ${
-              tab === 'history' ? 'candy-tab-active' : 'text-[#3968C6]'
-            }`}
-          >
-            历史·{history.length}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTapSfx();
-              setTab('settings');
-            }}
-            className={`py-2 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-              tab === 'settings' ? 'candy-tab-active' : 'text-[#3968C6]'
-            }`}
-          >
-            偏好
-          </button>
-        </div>
-      </div>
 
       <div className="p-3.5">
         {tab === 'ai' && (
