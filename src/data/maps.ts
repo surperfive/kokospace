@@ -410,17 +410,17 @@ export const BUILTIN_VIDEOS: VideoQueueItem[] = [
 
 export const DEFAULT_AVATAR: AvatarConfig = {
   skinColor: '#FCE2D4',
-  hairStyle: 'bob',
-  hairColor: '#FFE338',
-  eyeStyle: 'rainbow',
-  outfitStyle: 'pleated',
-  outfitColor: '#4589E8',
+  hairStyle: 'urban',
+  hairColor: '#4B5066',
+  eyeStyle: 'urban',
+  outfitStyle: 'urban',
+  outfitColor: '#24358E',
   accessory: 'cap',
 };
 
 export const SKIN_PALETTE = ['#FCE2D4', '#FFEAD9', '#F6C8AD', '#E2A17E', '#BA7B59'];
-export const HAIR_PALETTE = ['#FFE338', '#332934', '#754C3B', '#FF7688', '#F2944B', '#5894EE', '#B580F5', '#F3EFEA'];
-export const OUTFIT_PALETTE = ['#4589E8', '#FF6B7A', '#F5B82E', '#3EC495', '#8C6CF0', '#393E4F', '#FF8749'];
+export const HAIR_PALETTE = ['#4B5066', '#FFE338', '#332934', '#754C3B', '#FF7688', '#F2944B', '#5894EE', '#B580F5', '#F3EFEA'];
+export const OUTFIT_PALETTE = ['#24358E', '#4589E8', '#FF6B7A', '#F5B82E', '#3EC495', '#8C6CF0', '#393E4F', '#FF8749'];
 
 export const BUILTIN_REACTIONS = [
   { emoji: '❤️', label: '比心' },

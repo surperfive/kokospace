@@ -22,15 +22,17 @@ interface AvatarEditorModalProps {
 }
 
 const THEME_PRESETS = [
-  { id: 'default', label: '原版潮流', hairStyle: 'bob', eyeStyle: 'rainbow', outfitStyle: 'pleated', thumb: '/assets/avatar-parts/user-layers/body/front_idle_0.png' },
-  { id: 'sailor', label: '学院水手', hairStyle: 'sailor', eyeStyle: 'sailor', outfitStyle: 'sailor', thumb: '/assets/avatar-parts/packs/sailor/body/front_idle_0.png' },
-  { id: 'explorer', label: '探险家', hairStyle: 'explorer', eyeStyle: 'explorer', outfitStyle: 'explorer', thumb: '/assets/avatar-parts/packs/explorer/body/front_idle_0.png' },
-  { id: 'punk', label: '朋克机车', hairStyle: 'punk', eyeStyle: 'punk', outfitStyle: 'punk', thumb: '/assets/avatar-parts/packs/punk/body/front_idle_0.png' },
-  { id: 'wuxia', label: '古风侠客', hairStyle: 'wuxia', eyeStyle: 'punkGrin', outfitStyle: 'wuxia', thumb: '/assets/avatar-parts/packs/wuxia/body/front_idle_0.png' },
-  { id: 'sakura', label: '樱粉和风', hairStyle: 'sakura', eyeStyle: 'sakura', outfitStyle: 'sakura', thumb: '/assets/avatar-parts/packs/sakura/body/front_idle_0.png' },
+  { id: 'urban', label: '新版星旅', hairStyle: 'urban', eyeStyle: 'urban', outfitStyle: 'urban', hairColor: '#4B5066', outfitColor: '#24358E', thumb: '/assets/avatar-parts/packs/urban/body/front_idle_0.png' },
+  { id: 'default', label: '经典潮流', hairStyle: 'bob', eyeStyle: 'rainbow', outfitStyle: 'pleated', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/user-layers/body/front_idle_0.png' },
+  { id: 'sailor', label: '学院水手', hairStyle: 'sailor', eyeStyle: 'sailor', outfitStyle: 'sailor', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/packs/sailor/body/front_idle_0.png' },
+  { id: 'explorer', label: '探险家', hairStyle: 'explorer', eyeStyle: 'explorer', outfitStyle: 'explorer', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/packs/explorer/body/front_idle_0.png' },
+  { id: 'punk', label: '朋克机车', hairStyle: 'punk', eyeStyle: 'punk', outfitStyle: 'punk', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/packs/punk/body/front_idle_0.png' },
+  { id: 'wuxia', label: '古风侠客', hairStyle: 'wuxia', eyeStyle: 'punkGrin', outfitStyle: 'wuxia', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/packs/wuxia/body/front_idle_0.png' },
+  { id: 'sakura', label: '樱粉和风', hairStyle: 'sakura', eyeStyle: 'sakura', outfitStyle: 'sakura', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/packs/sakura/body/front_idle_0.png' },
 ];
 
 const HAIR_OPTIONS = [
+  { id: 'urban', label: '星旅蓝帽', thumb: '/assets/avatar-parts/packs/urban/haircap/front.png' },
   { id: 'bob', label: '原版鸭舌帽', thumb: '/assets/avatar-parts/user-layers/haircap/front.png' },
   { id: 'sailor', label: '水手双麻花', thumb: '/assets/avatar-parts/packs/sailor/haircap/front.png' },
   { id: 'explorer', label: '探险护目镜', thumb: '/assets/avatar-parts/packs/explorer/haircap/front.png' },
@@ -41,6 +43,7 @@ const HAIR_OPTIONS = [
 ];
 
 const EYE_OPTIONS = [
+  { id: 'urban', label: '星旅蓝眸', thumb: '/assets/avatar-parts/packs/urban/head/front_calm.png' },
   { id: 'rainbow', label: '原版虹彩', thumb: '/assets/avatar-parts/user-layers/head/front_rainbow.png' },
   { id: 'happy', label: '虹彩大笑', thumb: '/assets/avatar-parts/user-layers/head/front_happy.png' },
   { id: 'surprised', label: '虹彩惊讶', thumb: '/assets/avatar-parts/user-layers/head/front_surprised.png' },
@@ -56,6 +59,7 @@ const EYE_OPTIONS = [
 ];
 
 const OUTFIT_OPTIONS = [
+  { id: 'urban', label: '蓝领西装', thumb: '/assets/avatar-parts/packs/urban/body/front_idle_0.png' },
   { id: 'pleated', label: '原版百褶裙', thumb: '/assets/avatar-parts/user-layers/body/front_idle_0.png' },
   { id: 'sailor', label: '学院水手服', thumb: '/assets/avatar-parts/packs/sailor/body/front_idle_0.png' },
   { id: 'explorer', label: '探险家套装', thumb: '/assets/avatar-parts/packs/explorer/body/front_idle_0.png' },
@@ -152,8 +156,10 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
     onChangeAvatar({
       ...DEFAULT_AVATAR,
       hairStyle: preset.hairStyle,
+      hairColor: preset.hairColor,
       eyeStyle: preset.eyeStyle,
       outfitStyle: preset.outfitStyle,
+      outfitColor: preset.outfitColor,
       customLayers: undefined,
     });
   };
@@ -161,13 +167,15 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
   const randomizeAvatar = () => {
     playActionSfx();
     const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+    const hairStyle = pick(HAIR_OPTIONS).id;
+    const outfitStyle = pick(OUTFIT_OPTIONS).id;
     onChangeAvatar({
       skinColor: pick(SKIN_PALETTE),
-      hairStyle: pick(HAIR_OPTIONS).id,
-      hairColor: DEFAULT_AVATAR.hairColor,
+      hairStyle,
+      hairColor: hairStyle === 'urban' ? '#4B5066' : '#FFE338',
       eyeStyle: pick(EYE_OPTIONS).id,
-      outfitStyle: pick(OUTFIT_OPTIONS).id,
-      outfitColor: DEFAULT_AVATAR.outfitColor,
+      outfitStyle,
+      outfitColor: outfitStyle === 'urban' ? '#24358E' : '#4589E8',
       accessory: 'cap',
       customLayers: undefined,
     });

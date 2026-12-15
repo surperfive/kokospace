@@ -19,19 +19,26 @@ import {
   resolvePaperDollParts,
 } from './avatarPaperDoll';
 
-test('DEFAULT_AVATAR matches across maps.ts and roomCore.ts with exact reference defaults', () => {
+test('DEFAULT_AVATAR matches across maps.ts and roomCore.ts with exact urban character defaults', () => {
   assert.deepEqual(MAPS_DEFAULT_AVATAR, ROOM_DEFAULT_AVATAR);
   assert.equal(MAPS_DEFAULT_AVATAR.skinColor, '#FCE2D4');
-  assert.equal(MAPS_DEFAULT_AVATAR.hairStyle, 'bob');
-  assert.equal(MAPS_DEFAULT_AVATAR.hairColor, '#FFE338');
-  assert.equal(MAPS_DEFAULT_AVATAR.eyeStyle, 'rainbow');
-  assert.equal(MAPS_DEFAULT_AVATAR.outfitStyle, 'pleated');
-  assert.equal(MAPS_DEFAULT_AVATAR.outfitColor, '#4589E8');
+  assert.equal(MAPS_DEFAULT_AVATAR.hairStyle, 'urban');
+  assert.equal(MAPS_DEFAULT_AVATAR.hairColor, '#4B5066');
+  assert.equal(MAPS_DEFAULT_AVATAR.eyeStyle, 'urban');
+  assert.equal(MAPS_DEFAULT_AVATAR.outfitStyle, 'urban');
+  assert.equal(MAPS_DEFAULT_AVATAR.outfitColor, '#24358E');
   assert.equal(MAPS_DEFAULT_AVATAR.accessory, 'cap');
 });
 
-test('deriveChibiPalette produces exact reference colors for default avatar and harmonizes custom colors', () => {
-  const defPal = deriveChibiPalette(MAPS_DEFAULT_AVATAR);
+test('deriveChibiPalette produces exact reference colors for classic avatar and harmonizes custom colors', () => {
+  const defPal = deriveChibiPalette({
+    ...MAPS_DEFAULT_AVATAR,
+    hairStyle: 'bob',
+    hairColor: '#FFE338',
+    eyeStyle: 'rainbow',
+    outfitStyle: 'pleated',
+    outfitColor: '#4589E8',
+  });
   assert.equal(defPal.ink, INK_COLOR);
   assert.equal(defPal.hairBase, '#FFE338');
   assert.equal(defPal.topBase, '#4589E8');
@@ -50,7 +57,7 @@ test('solveAvatarPose keeps arms naturally downward in idle/walk and raises only
   assert.ok(sideWalk.sideFarLegRot < -0.4);
 });
 
-test('default avatar resolves directly to the 3 decomposed user-layer PNG slots across all 4 directions and walk frames', () => {
+test('default urban avatar and classic user-layer avatar resolve cleanly across all 4 directions and walk frames', () => {
   const publicDir = path.resolve(process.cwd(), 'public');
   const dirs = ['down', 'left', 'right', 'up'] as const;
 
@@ -61,13 +68,19 @@ test('default avatar resolves directly to the 3 decomposed user-layer PNG slots 
       assert.equal(pIdle.useUserBody, true);
       assert.equal(pIdle.useUserHairCap, true);
       assert.equal(pIdle.eyeOverlayUrl, null);
-      assert.ok(pIdle.bodyUrl.includes('/user-layers/body/'));
-      assert.ok(pIdle.headUrl.includes('/user-layers/head/'));
-      assert.ok(pIdle.hairUrl.includes('/user-layers/haircap/'));
+      assert.ok(pIdle.bodyUrl.includes('/packs/urban/body/'));
+      assert.ok(pIdle.headUrl.includes('/packs/urban/head/'));
+      assert.ok(pIdle.hairUrl.includes('/packs/urban/haircap/'));
+
+      const classicCfg = { ...MAPS_DEFAULT_AVATAR, hairStyle: 'bob', eyeStyle: 'rainbow', outfitStyle: 'pleated' };
+      const cIdle = resolvePaperDollParts(classicCfg, dir, false, false, false, beat);
+      assert.ok(cIdle.bodyUrl.includes('/user-layers/body/'));
+      assert.ok(cIdle.headUrl.includes('/user-layers/head/'));
+      assert.ok(cIdle.hairUrl.includes('/user-layers/haircap/'));
 
       for (const url of [pIdle.bodyUrl, pWalk.bodyUrl, pIdle.headUrl, pIdle.hairUrl]) {
         const diskPath = path.join(publicDir, url.replace(/^\//, ''));
-        assert.ok(fs.existsSync(diskPath), `Missing user-layer PNG: ${diskPath}`);
+        assert.ok(fs.existsSync(diskPath), `Missing urban-layer PNG: ${diskPath}`);
       }
     }
   }
@@ -160,6 +173,7 @@ test('head, haircap, and body per-pose offsets lock all outfits and hairstyles o
       `Expected mirror symmetry for ${hairId} left/right cx`
     );
   }
+  assert.equal(HAIRCAP_LAYOUT.urban.back.cx, 0);
   // Asymmetric back haircaps are compensated back to x = 0 (no ear/ribbon drift)
   assert.equal(HAIRCAP_LAYOUT.wuxia.back.cx, 6);
   assert.equal(HAIRCAP_LAYOUT.bob.back.cx, 6);

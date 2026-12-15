@@ -236,11 +236,11 @@ export type Outbound =
 
 export const DEFAULT_AVATAR: RoomAvatar = {
   skinColor: '#FCE2D4',
-  hairStyle: 'bob',
-  hairColor: '#FFE338',
-  eyeStyle: 'rainbow',
-  outfitStyle: 'pleated',
-  outfitColor: '#4589E8',
+  hairStyle: 'urban',
+  hairColor: '#4B5066',
+  eyeStyle: 'urban',
+  outfitStyle: 'urban',
+  outfitColor: '#24358E',
   accessory: 'cap',
 };
 

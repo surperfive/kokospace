@@ -4,6 +4,7 @@ export const USER_LAYERS_BASE_PATH = '/assets/avatar-parts/user-layers';
 export const PACKS_BASE_PATH = '/assets/avatar-parts/packs';
 
 export const PAPER_DOLL_HAIR_IDS = [
+  'urban',
   'bob',
   'sailor',
   'explorer',
@@ -15,6 +16,7 @@ export const PAPER_DOLL_HAIR_IDS = [
 export type PaperDollHairId = (typeof PAPER_DOLL_HAIR_IDS)[number];
 
 export const PAPER_DOLL_EYE_IDS = [
+  'urban',
   'rainbow',
   'happy',
   'surprised',
@@ -32,6 +34,7 @@ export const PAPER_DOLL_EYE_IDS = [
 export type PaperDollEyeId = (typeof PAPER_DOLL_EYE_IDS)[number];
 
 export const PAPER_DOLL_OUTFIT_IDS = [
+  'urban',
   'pleated',
   'sailor',
   'explorer',
@@ -47,6 +50,7 @@ export type PaperDollAccessoryId = (typeof PAPER_DOLL_ACCESSORY_IDS)[number];
 export type PaperDollView = 'front' | 'left' | 'right' | 'back';
 
 export function normalizeHairId(id: string | undefined): PaperDollHairId {
+  if (id === 'urban') return 'urban';
   if (id === 'sailor' || id === 'bun') return 'sailor';
   if (id === 'explorer' || id === 'wavy' || id === 'sidepart') return 'explorer';
   if (id === 'punk' || id === 'spiky' || id === 'short') return 'punk';
@@ -57,6 +61,7 @@ export function normalizeHairId(id: string | undefined): PaperDollHairId {
 }
 
 export function normalizeEyeId(id: string | undefined): PaperDollEyeId {
+  if (id === 'urban') return 'urban';
   if (id === 'happy') return 'happy';
   if (id === 'surprised') return 'surprised';
   if (id === 'sailor' || id === 'smile' || id === 'gentle') return 'sailor';
@@ -73,6 +78,7 @@ export function normalizeEyeId(id: string | undefined): PaperDollEyeId {
 }
 
 export function normalizeOutfitId(id: string | undefined): PaperDollOutfitId {
+  if (id === 'urban') return 'urban';
   if (id === 'sailor' || id === 'blazer' || id === 'dress') return 'sailor';
   if (id === 'explorer' || id === 'overalls' || id === 'knit') return 'explorer';
   if (id === 'punk' || id === 'hoodie' || id === 'techwear') return 'punk';
@@ -122,6 +128,9 @@ function getBodyBaseDir(outfitId: PaperDollOutfitId): string {
 
 function getHeadUrlForEye(eyeId: PaperDollEyeId, dir: 'down' | 'up' | 'left' | 'right'): string {
   if (dir === 'up') {
+    if (eyeId === 'urban') {
+      return `${PACKS_BASE_PATH}/urban/head/back_blank.png`;
+    }
     if (eyeId === 'sailor' || eyeId === 'sailorHappy') {
       return `${PACKS_BASE_PATH}/sailor/head/back_blank.png`;
     }
@@ -139,6 +148,8 @@ function getHeadUrlForEye(eyeId: PaperDollEyeId, dir: 'down' | 'up' | 'left' | '
 
   const side = dir === 'down' ? 'front' : dir;
   switch (eyeId) {
+    case 'urban':
+      return `${PACKS_BASE_PATH}/urban/head/${side}_calm.png`;
     case 'rainbow':
       return `${USER_LAYERS_BASE_PATH}/head/${side}_rainbow.png`;
     case 'happy':
@@ -175,6 +186,8 @@ function getHeadUrlForEye(eyeId: PaperDollEyeId, dir: 'down' | 'up' | 'left' | '
 function getHairCapUrl(hairId: PaperDollHairId, dir: 'down' | 'up' | 'left' | 'right'): string {
   const dirName = dir === 'down' ? 'front' : dir === 'up' ? 'back' : dir;
   switch (hairId) {
+    case 'urban':
+      return `${PACKS_BASE_PATH}/urban/haircap/${dirName}.png`;
     case 'bob':
       return `${USER_LAYERS_BASE_PATH}/haircap/${dirName}.png`;
     case 'sailor':
@@ -239,7 +252,7 @@ export function resolvePaperDollParts(
     } else {
       if (dir === 'up') {
         const seq =
-          outfitId === 'pleated' || outfitId === 'sailor' || outfitId === 'sakura'
+          outfitId === 'pleated' || outfitId === 'sailor' || outfitId === 'sakura' || outfitId === 'urban'
             ? ['back_walk_0', 'back_walk_1', 'back_walk_2', 'back_walk_3']
             : ['back_walk_0', 'back_idle_0', 'back_walk_2', 'back_idle_0'];
         bodyPose = seq[stepIdx];
@@ -251,7 +264,7 @@ export function resolvePaperDollParts(
         bodyPose = seq[stepIdx];
       } else {
         const seq =
-          outfitId === 'pleated' || outfitId === 'sakura'
+          outfitId === 'pleated' || outfitId === 'sakura' || outfitId === 'urban'
             ? ['front_walk_0', 'front_idle_0', 'front_walk_2', 'front_idle_2']
             : ['front_walk_0', 'front_idle_0', 'front_walk_1', 'front_idle_2'];
         bodyPose = seq[stepIdx];
@@ -346,6 +359,8 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
 const DEFAULT_SKIN_HEX = '#FCE2D4';
 const DEFAULT_HAIR_HEX = '#FFE338';
 const DEFAULT_OUTFIT_HEX = '#4589E8';
+const DEFAULT_URBAN_HAIR_HEX = '#4B5066';
+const DEFAULT_URBAN_OUTFIT_HEX = '#24358E';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -400,12 +415,17 @@ export function recolorPixelByRegion(
       return hslToRgb(th, outS, outL);
     }
 
-    // 2. 身体服饰主色区域（仅在 body 模式换色，支持 5 套服装各自的主色色域）
-    if (mode === 'body' && outfitUpper !== DEFAULT_OUTFIT_HEX && !isWarmSkinPixel(r, g, b, h, s, l)) {
+    // 2. 身体服饰主色区域（仅在 body 模式换色，支持全部服装各自的主色色域）
+    const nativeOutfitHex = styleHint === 'urban' ? DEFAULT_URBAN_OUTFIT_HEX : DEFAULT_OUTFIT_HEX;
+    if (mode === 'body' && outfitUpper !== nativeOutfitHex && !isWarmSkinPixel(r, g, b, h, s, l)) {
       let matchGarment = false;
       if (!styleHint || styleHint === 'pleated' || styleHint === 'sailor') {
         // 蓝 / 藏青色系
         matchGarment = b > r + 14 && b > 76 && l > 0.14 && h > 0.48 && h < 0.76;
+      } else if (styleHint === 'urban') {
+        // 藏青蓝领西装（保护金色徽章、白衬衫与深黑裤腿）
+        const isYellowBadge = r > 175 && g > 135 && b < 110;
+        matchGarment = !isYellowBadge && b > r + 8 && b > 58 && l > 0.14 && h > 0.50 && h < 0.74;
       } else if (styleHint === 'wuxia') {
         // 青绿侠客袍（避开棕色腰带与暖肤色）
         matchGarment = (g > r + 8 || b > r + 10) && h > 0.42 && h < 0.64 && l > 0.18;
@@ -437,18 +457,23 @@ export function recolorPixelByRegion(
   }
 
   if (mode === 'hair' || mode === 'haircap') {
-    const hairUpper = (primaryHex || DEFAULT_HAIR_HEX).toUpperCase();
-    const capUpper = (secondaryHex || DEFAULT_OUTFIT_HEX).toUpperCase();
+    const nativeHairHex = styleHint === 'urban' ? DEFAULT_URBAN_HAIR_HEX : DEFAULT_HAIR_HEX;
+    const nativeCapHex = styleHint === 'urban' ? DEFAULT_URBAN_OUTFIT_HEX : DEFAULT_OUTFIT_HEX;
+    const hairUpper = (primaryHex || nativeHairHex).toUpperCase();
+    const capUpper = (secondaryHex || nativeCapHex).toUpperCase();
     const isSakuraBowRed =
       r > 160 && g < 115 && b < 100 && r - b > 75 && (h < 0.06 || h > 0.96);
     const isSakuraBowGold =
       r > 175 && g > 110 && g > b + 20 && h >= 0.04 && h <= 0.14 && s > 0.42;
 
     // 1. 头发区域（按不同套装底发色精准匹配，避免误染帽檐/护目镜/发带/格子蝴蝶结）
-    if (hairUpper !== DEFAULT_HAIR_HEX) {
+    if (hairUpper !== nativeHairHex) {
       let matchHair = false;
       if (!styleHint || styleHint === 'bob') {
         matchHair = r > 125 && g > 78 && r - b > 20 && l > 0.22;
+      } else if (styleHint === 'urban') {
+        // 烟灰冷调发丝（保护蓝帽面、亮黄帽扣与深黑帽檐）
+        matchHair = s < 0.26 && l > 0.24 && l < 0.52 && b >= r - 2 && b - r <= 24;
       } else if (styleHint === 'explorer') {
         // 亮橘发色（保护米色卡其探险帽：橘发饱和度更高 s > 0.42）
         matchHair = r > 150 && r - b > 50 && h < 0.11 && s > 0.42 && l > 0.25 && l < 0.78;
@@ -481,11 +506,13 @@ export function recolorPixelByRegion(
         const refL =
           styleHint === 'wuxia' || styleHint === 'punk' || styleHint === 'punkBandana'
             ? 0.30
-            : styleHint === 'sailor'
-              ? 0.44
-              : styleHint === 'sakura'
-                ? 0.72
-                : 0.56;
+            : styleHint === 'urban'
+              ? 0.36
+              : styleHint === 'sailor'
+                ? 0.44
+                : styleHint === 'sakura'
+                  ? 0.72
+                  : 0.56;
         const lumFactor = clamp((l - refL) / 0.28, -0.75, 0.95);
         const contrastAmp = clamp(0.18 * (1 - Math.abs(tl - 0.5) * 0.65), 0.10, 0.20);
         const outL = clamp(tl + lumFactor * contrastAmp, 0.08, 0.96);
@@ -495,11 +522,15 @@ export function recolorPixelByRegion(
     }
 
     // 2. 发帽层上的帽子/头饰主色区域（跟随服饰主题色）
-    if (mode === 'haircap' && capUpper !== DEFAULT_OUTFIT_HEX) {
+    if (mode === 'haircap' && capUpper !== nativeCapHex) {
       let matchCap = false;
       if (!styleHint || styleHint === 'bob' || styleHint === 'sailor') {
         // 鸭舌帽蓝帽片 / 水手帽藏青蝴蝶结
         matchCap = b > r + 18 && b > 82 && l > 0.16 && h > 0.48 && h < 0.76;
+      } else if (styleHint === 'urban') {
+        // 星旅藏青棒球帽面（保护黄帽扣与灰发）
+        const isYellowClasp = r > 175 && g > 135 && b < 110;
+        matchCap = !isYellowClasp && b > r + 18 && b > 70 && l > 0.16 && h > 0.52 && h < 0.74;
       } else if (styleHint === 'explorer') {
         // 探险帽米色帽身（低中饱和度暖黄，不误染高饱和橘发）
         matchCap = r > 145 && g > 125 && r - b > 16 && h >= 0.09 && h <= 0.18 && s <= 0.44 && l > 0.45;
@@ -616,13 +647,15 @@ function getTintedPart(
 
   const pHex = (primaryHex || '').toUpperCase();
   const sHex = (secondaryHex || '').toUpperCase();
+  const nativeHairHex = styleHint === 'urban' ? DEFAULT_URBAN_HAIR_HEX : DEFAULT_HAIR_HEX;
+  const nativeOutfitHex = styleHint === 'urban' ? DEFAULT_URBAN_OUTFIT_HEX : DEFAULT_OUTFIT_HEX;
   const skipRecolor =
     !isCustomUpload &&
     (mode === 'none' ||
-      (mode === 'body' && pHex === DEFAULT_SKIN_HEX && sHex === DEFAULT_OUTFIT_HEX) ||
+      (mode === 'body' && pHex === DEFAULT_SKIN_HEX && sHex === nativeOutfitHex) ||
       (mode === 'head' && pHex === DEFAULT_SKIN_HEX) ||
-      (mode === 'hair' && pHex === DEFAULT_HAIR_HEX) ||
-      (mode === 'haircap' && pHex === DEFAULT_HAIR_HEX && sHex === DEFAULT_OUTFIT_HEX));
+      (mode === 'hair' && pHex === nativeHairHex) ||
+      (mode === 'haircap' && pHex === nativeHairHex && sHex === nativeOutfitHex));
 
   if (skipRecolor || typeof document === 'undefined') {
     return img;
@@ -687,6 +720,12 @@ interface PartPlacement {
 }
 
 export const HAIRCAP_LAYOUT: Record<PaperDollHairId, Record<PaperDollView, PartPlacement>> = {
+  urban: {
+    front: { cx: 18.5, topY: -4, width: 257 },
+    left: { cx: -18.5, topY: -4, width: 257 },
+    right: { cx: 18.5, topY: -4, width: 257 },
+    back: { cx: 0, topY: -4, width: 224 },
+  },
   bob: {
     front: { cx: -4.5, topY: 0, width: 182 },
     left: { cx: -7, topY: -2, width: 194 },
@@ -736,6 +775,10 @@ export const HAIRCAP_LAYOUT: Record<PaperDollHairId, Record<PaperDollView, PartP
  * 彻底消除挥臂、跨步或不对称挎包导致的包围盒中心偏移，让躯干脊柱始终与头部保持同一条垂直中轴线。
  */
 const BODY_POSE_OFFSET_X: Record<PaperDollOutfitId, Partial<Record<string, number>>> = {
+  urban: {
+    front_idle_0: 0,
+    back_idle_0: 0,
+  },
   pleated: {
     back_idle_0: 1.0,
     back_walk_0: 3.2,
@@ -1014,12 +1057,17 @@ export function drawPaperDollAvatar(
   }
 
   // ── Layer 1: 服装与身体 ──
+  const isUrbanSet = parts.outfitId === 'urban' && parts.eyeId === 'urban';
   if (bodyImg) {
     if (parts.hasCustomBody) {
       ctx.save();
       if (parts.mirrorSideAssets) ctx.scale(-1, 1);
       drawAnchoredBottomByHeight(ctx, bodyImg, 0, CHAR_SPACE_H, 142);
       ctx.restore();
+    } else if (parts.outfitId === 'urban') {
+      const targetBodyH = isUrbanSet ? 84 : 112;
+      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, dir, isMoving, isSitting);
+      drawAnchoredBottomByHeight(ctx, bodyImg, bodyCx, CHAR_SPACE_H, targetBodyH);
     } else {
       const isWalkFrame = effectiveBodyPose.includes('_walk_');
       const targetBodyH =
@@ -1046,6 +1094,12 @@ export function drawPaperDollAvatar(
       if (parts.mirrorSideAssets) ctx.scale(-1, 1);
       drawAnchoredBottomByHeight(ctx, headImg, 0, 165, 148);
       ctx.restore();
+    } else if (parts.eyeId === 'urban') {
+      if (isUrbanSet) {
+        drawCenteredByWidth(ctx, headImg, dir === 'up' ? 0 : headCx, 30, 183);
+      } else {
+        drawCenteredByWidth(ctx, headImg, dir === 'up' ? 0 : headCx, 12, 166);
+      }
     } else if (dir === 'left' || dir === 'right') {
       drawCenteredByWidth(ctx, headImg, headCx, 15, 140);
     } else if (dir === 'up') {
@@ -1062,6 +1116,13 @@ export function drawPaperDollAvatar(
       if (parts.mirrorSideAssets) ctx.scale(-1, 1);
       drawCenteredByWidth(ctx, hairImg, 0, 0, 182);
       ctx.restore();
+    } else if (parts.hairId === 'urban') {
+      const hl = HAIRCAP_LAYOUT.urban[parts.view];
+      if (isUrbanSet) {
+        drawCenteredByWidth(ctx, hairImg, hl.cx, hl.topY, hl.width);
+      } else {
+        drawCenteredByWidth(ctx, hairImg, hl.cx * 0.88, -14, Math.round(hl.width * 0.88));
+      }
     } else {
       const hl = HAIRCAP_LAYOUT[parts.hairId][parts.view];
       drawCenteredByWidth(ctx, hairImg, hl.cx, hl.topY, hl.width);
@@ -1079,6 +1140,7 @@ export function drawPaperDollAvatar(
 export function preloadCorePaperDollAssets() {
   if (typeof Image === 'undefined') return;
   const bodyBases = [
+    `${PACKS_BASE_PATH}/urban/body`,
     `${USER_LAYERS_BASE_PATH}/body`,
     `${PACKS_BASE_PATH}/sailor/body`,
     `${PACKS_BASE_PATH}/explorer/body`,
@@ -1103,6 +1165,14 @@ export function preloadCorePaperDollAssets() {
     }
   }
   urls.push(
+    `${PACKS_BASE_PATH}/urban/head/front_calm.png`,
+    `${PACKS_BASE_PATH}/urban/head/left_calm.png`,
+    `${PACKS_BASE_PATH}/urban/head/right_calm.png`,
+    `${PACKS_BASE_PATH}/urban/head/back_blank.png`,
+    `${PACKS_BASE_PATH}/urban/haircap/front.png`,
+    `${PACKS_BASE_PATH}/urban/haircap/left.png`,
+    `${PACKS_BASE_PATH}/urban/haircap/right.png`,
+    `${PACKS_BASE_PATH}/urban/haircap/back.png`,
     `${USER_LAYERS_BASE_PATH}/head/front_rainbow.png`,
     `${USER_LAYERS_BASE_PATH}/head/left_rainbow.png`,
     `${USER_LAYERS_BASE_PATH}/head/right_rainbow.png`,
@@ -1174,10 +1244,11 @@ export function renderAvatarPortraitDataUrl(avatar: AvatarConfig): string | null
 
   ctx.clearRect(0, 0, 96, 96);
   ctx.save();
-  // 头部与衣领在 drawPaperDollAvatar 坐标系中位于 y ∈ [-56, -2]，精确居中放大为大头贴
+  // 头部与衣领在 drawPaperDollAvatar 坐标系中精准居中放大为大头贴
+  const isUrbanPortrait = parts.hairId === 'urban' && parts.eyeId === 'urban';
   ctx.translate(48, 48);
-  ctx.scale(1.66, 1.66);
-  ctx.translate(0, 29.5);
+  ctx.scale(isUrbanPortrait ? 1.44 : 1.66, isUrbanPortrait ? 1.44 : 1.66);
+  ctx.translate(isUrbanPortrait ? -2.5 : 0, isUrbanPortrait ? 24.5 : 29.5);
   const ok = drawPaperDollAvatar(ctx, avatar, 'down', false, false, false, 0, 0, 1, 1);
   ctx.restore();
 

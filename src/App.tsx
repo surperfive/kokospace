@@ -177,7 +177,16 @@ export default function App() {
         parsed.outfitStyle === 'hoodie' &&
         parsed.outfitColor === '#FCE041' &&
         parsed.accessory === 'none';
-      if (isLegacyV1Default || isLegacyV2Default) return DEFAULT_AVATAR;
+      const isLegacyV3Default =
+        !parsed.customLayers &&
+        parsed.skinColor === '#FCE2D4' &&
+        parsed.hairStyle === 'bob' &&
+        parsed.hairColor === '#FFE338' &&
+        parsed.eyeStyle === 'rainbow' &&
+        parsed.outfitStyle === 'pleated' &&
+        parsed.outfitColor === '#4589E8' &&
+        parsed.accessory === 'cap';
+      if (isLegacyV1Default || isLegacyV2Default || isLegacyV3Default) return DEFAULT_AVATAR;
       return { ...DEFAULT_AVATAR, ...parsed };
     } catch {
       return DEFAULT_AVATAR;
