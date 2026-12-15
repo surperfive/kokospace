@@ -152,6 +152,10 @@ interface MetaverseCanvasProps {
   /** 队列里还有下一部 */
   hasNext?: boolean;
   onSkipNext?: () => void;
+  onJumpToItem?: (itemId: string) => void;
+  onSendMiniReaction?: (emoji: string, label?: string) => void;
+  externalMuted?: boolean;
+  onExternalMutedChange?: (muted: boolean) => void;
   /** 当前用户是否是点播人（不是就只能看） */
   canControlProgress?: boolean;
   canSkip?: boolean;
@@ -207,6 +211,10 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   onMediaEnded,
   hasNext = false,
   onSkipNext,
+  onJumpToItem,
+  onSendMiniReaction,
+  externalMuted,
+  onExternalMutedChange,
   canControlProgress = true,
   canSkip = canControlProgress,
   pipContainer = null,
@@ -221,7 +229,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   canvasControlRef,
   onHudContextChange,
   hideLegacyControls = true,
-  uiTheme = 'anime',
+  uiTheme = 'classic',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1549,6 +1557,11 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         deferMedia={isMini}
         unmuteSignal={unmuteSignal}
         miniChat={miniChat}
+        reactions={reactions}
+        roomName={mapTheme.name}
+        viewerCount={Math.max(1, players.length)}
+        externalMuted={externalMuted}
+        onExternalMutedChange={onExternalMutedChange}
         systemPipControlRef={systemPipControlRef}
         onSystemPipChange={onSystemPipChange}
         onToggleTheaterFocus={onToggleTheaterFocus}
@@ -1681,6 +1694,13 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
               onVideoControl={onVideoControl}
               hasNext={hasNext}
               onSkipNext={onSkipNext}
+              onJumpToItem={onJumpToItem}
+              onSendMiniReaction={onSendMiniReaction}
+              reactions={reactions}
+              roomName={mapTheme.name}
+              viewerCount={Math.max(1, players.length)}
+              externalMuted={externalMuted}
+              onExternalMutedChange={onExternalMutedChange}
               canControlProgress={canControlProgress}
               canSkip={canSkip}
               skipStepSec={skipStepSec}

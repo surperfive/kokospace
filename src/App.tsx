@@ -236,6 +236,10 @@ export default function App() {
   const [isMiniPlayer, setIsMiniPlayer] = useState(false);
   /** 手机/浏览器系统级视频画中画（跨 App 悬浮小窗）是否正在播放 */
   const [isSystemPipActive, setIsSystemPipActive] = useState(false);
+  /** 共享静音状态（让小窗控栏静音键同步控制主屏音轨） */
+  const [cinemaMuted, setCinemaMuted] = useState<boolean>(() =>
+    typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  );
   /** 竖屏手游单活动底栏抽屉状态机（同时只打开一个面板） */
   const [activeSheet, setActiveSheet] = useState<SheetId>(null);
   /** 竖屏手游配置开关 */
@@ -1131,10 +1135,10 @@ export default function App() {
   const systemVideoPipSupported = useMemo(() => isSystemVideoPipSupported(), []);
 
   /**
-   * 快捷栏「小窗」= 一步到位跨应用小窗：
-   *  1. 桌面 Chrome/Edge：弹出可互动的独立悬浮窗（Document PiP）
-   *  2. 手机 iOS Safari / Android Chrome / 桌面 Safari：弹出系统级视频画中画（可切到其他 App 悬浮观看）
-   *  3. 若当前片源为跨域 iframe（B站/YouTube）或内置 WebView 限制，则自动回落到页面内可拖动小窗并给出说明
+   * 快捷栏「小窗」体验：
+   *  1. 桌面 Chrome/Edge（支持 Document PiP）：直接弹出独立可互动的悬浮小窗
+   *  2. 手机端：先打开功能对齐电脑小窗的「页面内互动小窗」（支持播控、静音、进度拖拽、快捷表情、聊天短语、队列直切与放大收窄），
+   *     并可点小窗右上角「跨应用」一键切出 iOS Safari / Android Chrome 系统级画中画悬浮窗
    */
   const handleToggleMini = useCallback(async () => {
     if (isSystemPipActive) {
@@ -1150,10 +1154,14 @@ export default function App() {
     }
     setIsTheaterFocused(false);
     // 先趁用户手势还在，把主屏声音打开
+    setCinemaMuted(false);
     setUnmuteSignal((n) => n + 1);
 
-    // 路径 A：桌面端支持 Document PiP（带聊天与点播的完整独立悬浮窗）
-    if (pip.supported) {
+    // 路径 A：桌面宽屏非触控（支持 Document PiP）：直接弹出独立可互动的悬浮小窗
+    const isMobileLike =
+      !isWideDesktop ||
+      (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
+    if (!isMobileLike && pip.supported) {
       const ok = await pip.open();
       if (ok) {
         setIsMiniPlayer(true);
@@ -1161,25 +1169,16 @@ export default function App() {
       }
     }
 
-    // 路径 B：手机端 / Safari / 标准 Video PiP（跨程序系统级画中画悬浮窗）
-    if (systemVideoPipSupported && canvasControlRef.current) {
-      const res = await canvasControlRef.current.toggleSystemPip();
-      if (res.ok && res.active) {
-        setIsSystemPipActive(true);
-        showToast('已开启跨应用画中画小窗，切回桌面或其他 App 也能悬浮观看');
-        return;
-      }
-      setIsMiniPlayer(true);
-      showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, res.reason));
-      return;
-    }
-
-    // 路径 C：不支持系统级悬浮窗时回落到页面内可拖动小窗
+    // 路径 B：手机端 / Safari：先打开功能丰富的手机小窗，随时可点「跨应用」切出系统画中画
     setIsMiniPlayer(true);
-    showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, 'unsupported'));
-  }, [isSystemPipActive, isMiniPlayer, pip, systemVideoPipSupported, showToast]);
+    if (systemVideoPipSupported) {
+      showToast('已打开手机小窗 · 支持点播/聊天/控条，点「跨应用」可切出系统浮窗');
+    } else {
+      showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, 'unsupported'));
+    }
+  }, [isSystemPipActive, isMiniPlayer, isWideDesktop, pip, systemVideoPipSupported, showToast]);
 
-  /** 页面内小窗顶栏的「跨应用小窗」按钮（在回落模式下可一键尝试弹出系统画中画） */
+  /** 小窗顶栏的「跨应用」按钮：弹出桌面独立窗或手机系统级画中画悬浮窗 */
   const handleTogglePip = useCallback(async () => {
     if (pip.container) {
       pip.close();
@@ -1197,7 +1196,7 @@ export default function App() {
       if (res.ok && res.active) {
         setIsMiniPlayer(false);
         setIsSystemPipActive(true);
-        showToast('已开启跨应用画中画小窗，切到其他 App 也能继续看');
+        showToast('已开启跨应用画中画小窗，切到微信或桌面也能继续看');
         return;
       }
       showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, res.reason));
@@ -2011,6 +2010,10 @@ export default function App() {
               onMediaEnded={handleMediaEnded}
               hasNext={hasNext}
               onSkipNext={handleSkipNext}
+              onJumpToItem={handleJumpToItem}
+              onSendMiniReaction={sendReaction}
+              externalMuted={cinemaMuted}
+              onExternalMutedChange={setCinemaMuted}
               canControlProgress={
                 !videoState.controllerId || videoState.controllerId === localPlayerId
               }

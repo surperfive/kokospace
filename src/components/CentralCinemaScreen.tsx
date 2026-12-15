@@ -16,16 +16,29 @@ import {
   Loader2,
   AlertTriangle,
   RotateCcw,
+  RotateCw,
   PictureInPicture2,
   X,
   MessageCircle,
+  ChevronsLeftRight,
+  Minimize,
 } from 'lucide-react';
-import { MapThemeDefinition, StageWidgetPlugin, VideoState } from '../types/metaverse';
-import { computeEmbeddedBarLayout } from '../lib/cinemaOverlayLayout';
 import {
+  FloatingReaction,
+  MapThemeDefinition,
+  StageWidgetPlugin,
+  VideoState,
+} from '../types/metaverse';
+import { computeEmbeddedBarLayout } from '../lib/cinemaOverlayLayout';
+import { BUILTIN_VIDEOS } from '../data/maps';
+import {
+  MINI_QUICK_PHRASES,
+  MINI_QUICK_REACTIONS,
   canSourceUseSystemVideoPip,
+  computeMiniDimensions,
   enterVideoElementPip,
   exitVideoElementPip,
+  formatMediaSessionChatArtist,
   isVideoElementInPip,
   type SystemPipResult,
   type WebKitPipVideoElement,
@@ -98,6 +111,18 @@ interface CentralCinemaScreenProps {
   /** 队列里当前项之后还有内容 */
   hasNext?: boolean;
   onSkipNext?: () => void;
+  /** 从小窗点击队列某一项直接跳播 */
+  onJumpToItem?: (itemId: string) => void;
+  /** 从小窗发送快捷表情互动 */
+  onSendMiniReaction?: (emoji: string, label?: string) => void;
+  /** 房间实时特效表情（用于内置画布系统画中画叠加显示） */
+  reactions?: FloatingReaction[];
+  /** 房间名称与在线人数（用于系统画中画 / 锁屏媒体信息卡） */
+  roomName?: string;
+  viewerCount?: number;
+  /** 房间统一静音状态同步（让静音小窗也能直接开关主屏声音） */
+  externalMuted?: boolean;
+  onExternalMutedChange?: (muted: boolean) => void;
   activeWidgets: StageWidgetPlugin[];
   uiTheme?: 'anime' | 'classic';
   /** 主屏暴露给外层的系统画中画控制句柄（手机跨应用小窗） */
@@ -144,8 +169,15 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   onMediaEnded,
   hasNext = false,
   onSkipNext,
+  onJumpToItem,
+  onSendMiniReaction,
+  reactions = [],
+  roomName = '2D 社交观影空间',
+  viewerCount = 1,
+  externalMuted,
+  onExternalMutedChange,
   activeWidgets,
-  uiTheme = 'anime',
+  uiTheme = 'classic',
   systemPipControlRef,
   onSystemPipChange,
   canUseSystemPip = false,
@@ -160,8 +192,16 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   const systemPipActiveRef = useRef(false);
   const miniChatRef = useRef(miniChat);
   miniChatRef.current = miniChat;
+  const reactionsRef = useRef(reactions);
+  reactionsRef.current = reactions;
   const onSystemPipChangeRef = useRef(onSystemPipChange);
   onSystemPipChangeRef.current = onSystemPipChange;
+  const [miniExpanded, setMiniExpanded] = useState(false);
+  const [miniRecentEmoji, setMiniRecentEmoji] = useState<string | null>(null);
+  const [mediaSessionChatHint, setMediaSessionChatHint] = useState<{
+    name: string;
+    text: string;
+  } | null>(null);
 
   /**
    * 触屏设备（手机/平板）：浏览器的"带声音自动播放"基本全拦，连 muted 属性都要在元素
@@ -232,12 +272,48 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     if (el) el.scrollTop = el.scrollHeight;
   }, [miniPanel, miniMessages.length]);
 
+  // 系统画中画开启时，同步把最新聊天弹幕预览到手机锁屏 / OS 媒体控制卡上（5 秒自动回退）
+  const latestMiniChat = miniChat.length > 0 ? miniChat[miniChat.length - 1] : null;
+  useEffect(() => {
+    if (isMini || !isSystemPipActive || !latestMiniChat) return;
+    setMediaSessionChatHint({ name: latestMiniChat.name, text: latestMiniChat.text });
+    const timer = window.setTimeout(() => {
+      setMediaSessionChatHint(null);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [isMini, isSystemPipActive, latestMiniChat?.id, latestMiniChat?.name, latestMiniChat?.text]);
+
   const item = videoState.currentItem;
   const isHls = item.sourceType === 'hls';
   const isMp4 = item.sourceType === 'mp4';
   const isVideoStream = isMp4 || isHls;
   const isYouTube = item.sourceType === 'youtube';
   const isBilibili = item.sourceType === 'bilibili';
+
+  // 外部静音状态同步到主屏真实音频播放器
+  useEffect(() => {
+    if (silent || externalMuted === undefined) return;
+    setMuted(externalMuted);
+    if (!externalMuted) setAutoplayMuted(false);
+    const el = videoRef.current;
+    if (el) {
+      el.muted = externalMuted;
+      if (!externalMuted && el.volume === 0) el.volume = 0.8;
+    }
+    if (isYouTube) {
+      const win = iframeRef.current?.contentWindow;
+      if (win) {
+        try {
+          win.postMessage(
+            JSON.stringify({ event: 'command', func: externalMuted ? 'mute' : 'unMute', args: [] }),
+            '*'
+          );
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }, [silent, externalMuted, isYouTube]);
 
   // 回调放进 ref，避免父组件每次渲染都重建事件监听
   const onPlaybackTimeRef = useRef(onPlaybackTime);
@@ -361,7 +437,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     };
   }, [isMini, item.id, item.sourceType, retryNonce, updateSystemPipState]);
 
-  // 手机锁屏/跨应用画中画媒体控制（Media Session API）
+  // 手机锁屏/跨应用画中画媒体控制（Media Session API + 实时弹幕预览 + 进度条同步）
   useEffect(() => {
     if (isMini || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
     const ms = navigator.mediaSession;
@@ -369,7 +445,11 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
       if (typeof MediaMetadata !== 'undefined') {
         ms.metadata = new MediaMetadata({
           title: item.title || '共享影院',
-          artist: '2D 社交观影空间',
+          artist: formatMediaSessionChatArtist({
+            latestChat: mediaSessionChatHint,
+            roomName,
+            viewerCount,
+          }),
           album: item.sourceType === 'builtin' ? '内置放映厅' : '房间同步点播',
         });
       }
@@ -393,7 +473,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
       'seekbackward',
       canControlProgress
         ? () => {
-            const cur = videoRef.current?.currentTime ?? 0;
+            const cur = videoRef.current?.currentTime ?? displayTime;
             onVideoControlRef.current('seek', Math.max(0, cur - 10));
           }
         : null
@@ -402,8 +482,25 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
       'seekforward',
       canControlProgress
         ? () => {
-            const cur = videoRef.current?.currentTime ?? 0;
+            const cur = videoRef.current?.currentTime ?? displayTime;
             onVideoControlRef.current('seek', cur + 10);
+          }
+        : null
+    );
+    safeSetHandler(
+      'seekto',
+      canControlProgress
+        ? (details) => {
+            if (typeof details.seekTime !== 'number' || !Number.isFinite(details.seekTime)) return;
+            const el = videoRef.current;
+            if (el) {
+              try {
+                el.currentTime = details.seekTime;
+              } catch {
+                /* ignore */
+              }
+            }
+            onVideoControlRef.current('seek', details.seekTime);
           }
         : null
     );
@@ -414,8 +511,53 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
       safeSetHandler('nexttrack', null);
       safeSetHandler('seekbackward', null);
       safeSetHandler('seekforward', null);
+      safeSetHandler('seekto', null);
     };
-  }, [isMini, item.title, item.sourceType, videoState.isPlaying, canControlProgress, canSkip, hasNext]);
+  }, [
+    isMini,
+    item.title,
+    item.sourceType,
+    videoState.isPlaying,
+    canControlProgress,
+    canSkip,
+    hasNext,
+    mediaSessionChatHint,
+    roomName,
+    viewerCount,
+  ]);
+
+  // 同步当前播放位置到系统画中画 / 锁屏进度条（MediaSession.setPositionState）
+  useEffect(() => {
+    if (isMini || !isSystemPipActive || isLiveStream) return;
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession as MediaSession & {
+      setPositionState?: (state?: MediaPositionState) => void;
+    };
+    if (typeof ms.setPositionState !== 'function') return;
+    const activeDur =
+      isVideoStream && mediaDuration > 0 && Number.isFinite(mediaDuration)
+        ? mediaDuration
+        : item.durationSec || 0;
+    if (activeDur <= 0) return;
+    try {
+      ms.setPositionState({
+        duration: activeDur,
+        playbackRate: videoState.isPlaying ? 1 : 0,
+        position: Math.max(0, Math.min(activeDur, displayTime)),
+      });
+    } catch {
+      /* ignore out-of-range position errors */
+    }
+  }, [
+    isMini,
+    isSystemPipActive,
+    isLiveStream,
+    isVideoStream,
+    mediaDuration,
+    item.durationSec,
+    videoState.isPlaying,
+    displayTime,
+  ]);
 
   // 向外暴露跨应用系统画中画控制句柄
   useEffect(() => {
@@ -1099,8 +1241,16 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           drawBuiltinVectorFilm(ctx, canvas.width, canvas.height, serverTime, item.builtinMode || 'cosmos');
-          if (!isMini && systemPipActiveRef.current && miniChatRef.current.length > 0) {
-            drawPipChatCaptionOverlay(ctx, canvas.width, canvas.height, miniChatRef.current);
+          if (!isMini && systemPipActiveRef.current) {
+            drawPipCanvasHudOverlay(ctx, canvas.width, canvas.height, {
+              title: item.title,
+              viewerCount,
+              currentTime: serverTime,
+              duration: item.durationSec || 180,
+              isPlaying: videoState.isPlaying,
+              messages: miniChatRef.current,
+              reactions: reactionsRef.current,
+            });
           }
         }
       }
@@ -1209,9 +1359,15 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         : 0;
       const t = videoState.currentTime + elapsed;
       drawBuiltinVectorFilm(ctx, canvas.width, canvas.height, t, item.builtinMode || 'cosmos');
-      if (miniChatRef.current.length > 0) {
-        drawPipChatCaptionOverlay(ctx, canvas.width, canvas.height, miniChatRef.current);
-      }
+      drawPipCanvasHudOverlay(ctx, canvas.width, canvas.height, {
+        title: item.title,
+        viewerCount,
+        currentTime: t,
+        duration: item.durationSec || 180,
+        isPlaying: videoState.isPlaying,
+        messages: miniChatRef.current,
+        reactions: reactionsRef.current,
+      });
     }, 100);
     return () => window.clearInterval(timer);
   }, [
@@ -1219,6 +1375,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     isSystemPipActive,
     item.sourceType,
     item.builtinMode,
+    item.title,
+    item.durationSec,
+    viewerCount,
     serverTimeOffsetMs,
     videoState.isPlaying,
     videoState.updatedAtMs,
@@ -1252,9 +1411,13 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     Math.max(240, viewport.height * 0.82)
   );
 
-  /** 小窗尺寸：按视口推，竖屏手机上也不会盖住半个屏幕 */
-  const miniWidth = Math.round(Math.min(viewport.width * 0.62, 300));
-  const miniHeight = Math.round(miniWidth * (9 / 16)) + 34;
+  /** 手机/桌面页面内小窗尺寸：支持紧凑悬浮态 ↔ 宽卡展开态自由切换 */
+  const { width: miniWidth, height: miniHeight } = computeMiniDimensions(
+    viewport.width,
+    viewport.height,
+    miniExpanded,
+    Boolean(miniPanel)
+  );
 
   /** 拖/转屏之后把窗口拉回视口内；上边界留出顶部导航（56px），否则会被压在导航栏下面 */
   const clampMiniPos = (x: number, y: number) => {
@@ -1271,7 +1434,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     const next = clampMiniPos(miniPos.x, miniPos.y);
     if (next.x !== miniPos.x || next.y !== miniPos.y) setMiniPos(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMini, viewport.width, viewport.height]);
+  }, [isMini, viewport.width, viewport.height, miniWidth, miniHeight]);
 
   // 拖动用 Pointer Events：鼠标和手指走同一套，坐标相对舞台容器计算（兼容居中竖屏画幅）
   const handleMiniPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1319,7 +1482,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         top: miniPos ? `${miniPos.y}px` : '68px',
         width: `${miniWidth}px`,
         height: `${miniHeight}px`,
-        zIndex: 25,
+        zIndex: 38,
       }
     : isTheaterFocused
     ? {
@@ -1419,6 +1582,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     const nextVol = volume > 0 ? volume : 0.8;
     setMuted(false);
     setAutoplayMuted(false);
+    onExternalMutedChange?.(false);
     const el = videoRef.current;
     if (el) {
       el.muted = false;
@@ -1574,11 +1738,27 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => onTogglePip?.()}
-                    className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
-                    title="弹出系统跨应用小窗（切到别的应用也能看）"
+                    className="h-6 px-2 rounded-full bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-xs hover:brightness-105 cursor-pointer shrink-0"
+                    title="弹出系统跨应用小窗（切到微信或桌面也能看）"
                     aria-label="弹出系统跨应用小窗"
                   >
-                    <PictureInPicture2 className="w-3.5 h-3.5" />
+                    <PictureInPicture2 className="w-3 h-3" />
+                    <span>跨应用</span>
+                  </button>
+                )}
+                {!pipMode && (
+                  <button
+                    type="button"
+                    onClick={() => setMiniExpanded((v) => !v)}
+                    className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
+                    title={miniExpanded ? '收窄为紧凑小窗' : '放大手机小窗（更方便聊天和点播）'}
+                    aria-label={miniExpanded ? '收窄为紧凑小窗' : '放大手机小窗'}
+                  >
+                    {miniExpanded ? (
+                      <Minimize className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronsLeftRight className="w-3.5 h-3.5" />
+                    )}
                   </button>
                 )}
                 {!pipMode && (
@@ -1926,56 +2106,45 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             </button>
           )}
 
-          {/* 小窗专属：左下角两个按钮打开**窗内**面板（悬浮窗里主页面的抽屉是看不见的） */}
+          {/* 小窗专属：实时弹幕叠加 + 窗内完整互动面板（对齐并增强电脑小窗体验） */}
           {isMini && (
             <>
-              <div className="absolute left-1.5 bottom-1.5 z-30 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setMiniPanel((p) => (p === 'queue' ? null : 'queue'))}
-                  className={`w-7 h-7 rounded-full flex items-center justify-center border border-white/50 cursor-pointer transition-colors ${
-                    miniPanel === 'queue'
-                      ? 'bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white'
-                      : 'bg-[#16254A]/65 hover:bg-[#16254A]/90 text-white/95'
-                  }`}
-                  title="点播：在这里贴链接直接入队"
-                  aria-label="点播"
-                >
-                  <ListVideo className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMiniPanel((p) => (p === 'chat' ? null : 'chat'))}
-                  className={`relative w-7 h-7 rounded-full flex items-center justify-center border border-white/50 cursor-pointer transition-colors ${
-                    miniPanel === 'chat'
-                      ? 'bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white'
-                      : 'bg-[#16254A]/65 hover:bg-[#16254A]/90 text-white/95'
-                  }`}
-                  title="聊天：看消息、直接发言"
-                  aria-label="聊天"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  {miniPanel !== 'chat' && miniMessages.length > miniSeenChat && (
-                    <span className="absolute -top-1 -right-1 min-w-[13px] h-3.5 px-[3px] rounded-full bg-[#F97A42] border border-white text-white text-[9px] font-bold leading-3 text-center">
-                      {Math.min(9, miniMessages.length - miniSeenChat)}
-                    </span>
-                  )}
-                </button>
-              </div>
+              {/* 点击发送表情时的轻量居中反馈气泡 */}
+              {miniRecentEmoji && (
+                <div className="pointer-events-none absolute top-2 right-2 z-30 px-2 py-0.5 rounded-full bg-[#152448]/85 border border-white/25 text-xs shadow-md animate-bounce">
+                  {miniRecentEmoji}
+                </div>
+              )}
 
-              {/* 窗内聊天面板（右侧一条，左侧画面继续可见） */}
+              {/* 窗内聊天面板（支持实时消息 + 一键快捷弹幕短语） */}
               {miniPanel === 'chat' && (
-                <div className="absolute right-0 top-0 bottom-0 z-40 w-[62%] max-w-[300px] min-w-[168px] flex flex-col bg-[#152448]/95 text-white border-l border-white/20 shadow-[-10px_0_18px_rgba(0,0,0,0.35)]">
+                <div
+                  className={`absolute right-0 top-0 bottom-0 z-40 flex flex-col bg-[#152448]/95 text-white border-l border-white/20 shadow-[-10px_0_18px_rgba(0,0,0,0.35)] ${
+                    miniExpanded ? 'w-[66%] max-w-[300px]' : 'w-[78%] max-w-[260px]'
+                  }`}
+                >
                   <div className="flex items-center justify-between px-2 py-1 border-b border-white/15 shrink-0">
-                    <span className="text-[11px] font-bold">聊天</span>
-                    <button
-                      type="button"
-                      onClick={() => setMiniPanel(null)}
-                      className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
-                      aria-label="收起聊天"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
+                    <span className="text-[11px] font-bold">房间聊天</span>
+                    <div className="flex items-center gap-1">
+                      {!pipMode && onOpenChat && (
+                        <button
+                          type="button"
+                          onClick={onOpenChat}
+                          className="px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[9.5px] text-white/85 cursor-pointer"
+                          title="打开完整多频道聊天室"
+                        >
+                          全屏
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMiniPanel(null)}
+                        className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
+                        aria-label="收起聊天"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
                   <div
                     ref={miniChatListRef}
@@ -1993,6 +2162,22 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                         )}
                         <span className="break-words">{m.text}</span>
                       </div>
+                    ))}
+                  </div>
+                  {/* 手机端快捷短语：免打字一键发弹幕 */}
+                  <div className="px-1.5 py-1 border-t border-white/10 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+                    {MINI_QUICK_PHRASES.map((phrase) => (
+                      <button
+                        key={phrase}
+                        type="button"
+                        onClick={() => {
+                          onSendMiniChat?.(phrase);
+                          setMiniSeenChat(miniMessages.length + 1);
+                        }}
+                        className="px-2 py-0.5 rounded-full bg-white/12 hover:bg-white/22 text-[10px] text-white/90 whitespace-nowrap cursor-pointer shrink-0"
+                      >
+                        {phrase}
+                      </button>
                     ))}
                   </div>
                   <form
@@ -2022,19 +2207,35 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 </div>
               )}
 
-              {/* 窗内点播面板（同样只占右侧） */}
+              {/* 窗内点播面板（贴链接入队 + 点击队列直接切播 + 内置频道快捷切） */}
               {miniPanel === 'queue' && (
-                <div className="absolute right-0 top-0 bottom-0 z-40 w-[68%] max-w-[320px] min-w-[176px] flex flex-col bg-[#152448]/95 text-white border-l border-white/20 shadow-[-10px_0_18px_rgba(0,0,0,0.35)] px-2 py-1.5 gap-1.5">
+                <div
+                  className={`absolute right-0 top-0 bottom-0 z-40 flex flex-col bg-[#152448]/95 text-white border-l border-white/20 shadow-[-10px_0_18px_rgba(0,0,0,0.35)] px-2 py-1.5 gap-1.5 ${
+                    miniExpanded ? 'w-[70%] max-w-[320px]' : 'w-[82%] max-w-[270px]'
+                  }`}
+                >
                   <div className="flex items-center justify-between shrink-0">
-                    <span className="text-[11px] font-bold">点播</span>
-                    <button
-                      type="button"
-                      onClick={() => setMiniPanel(null)}
-                      className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
-                      aria-label="收起点播"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
+                    <span className="text-[11px] font-bold">点播与片单</span>
+                    <div className="flex items-center gap-1">
+                      {!pipMode && (
+                        <button
+                          type="button"
+                          onClick={onOpenQueue}
+                          className="px-1.5 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[9.5px] text-white/85 cursor-pointer"
+                          title="打开完整点播与 AI 找片抽屉"
+                        >
+                          全部
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setMiniPanel(null)}
+                        className="p-1 rounded-full hover:bg-white/15 cursor-pointer"
+                        aria-label="收起点播"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
                   <form
                     onSubmit={async (e) => {
@@ -2044,7 +2245,6 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                       setMiniEnqueuing(true);
                       setMiniEnqueueMsg('解析中…');
                       try {
-                        // 解析要等服务器抓元信息，网络差时可能很久 —— 别让按钮永远转着
                         await Promise.race([
                           Promise.resolve(onEnqueueMini?.(url)),
                           new Promise((_, reject) =>
@@ -2080,27 +2280,49 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                     </button>
                   </form>
                   <div className="text-[10px] text-white/55 leading-snug min-h-[12px]">
-                    {miniEnqueueMsg ?? '支持 B 站链接、YouTube、mp4 直链'}
+                    {miniEnqueueMsg ?? '支持 B站 / YouTube / MP4，点击下方队列可直切'}
+                  </div>
+                  {/* 内置推荐片源快捷点播 */}
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0 pb-0.5">
+                    {BUILTIN_VIDEOS.slice(0, 3).map((bv) => (
+                      <button
+                        key={bv.id}
+                        type="button"
+                        onClick={() => void onEnqueueMini?.(bv.url)}
+                        className="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[9.5px] text-[#93C5FD] whitespace-nowrap cursor-pointer shrink-0"
+                      >
+                        + {bv.title.split('·')[0].split('(')[0].trim()}
+                      </button>
+                    ))}
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-1 text-[11px]">
-                    {videoState.queue.map((q, i) => (
-                      <div
-                        key={q.id}
-                        className={`truncate ${q.id === videoState.currentItem.id ? 'text-[#6AE0BE] font-semibold' : 'text-white/80'}`}
-                        title={q.title}
-                      >
-                        {i + 1}. {q.title}
-                      </div>
-                    ))}
+                    {videoState.queue.map((q, i) => {
+                      const isCur = q.id === videoState.currentItem.id;
+                      return (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => onJumpToItem?.(q.id)}
+                          className={`w-full text-left px-1.5 py-0.5 rounded-lg truncate transition-colors cursor-pointer ${
+                            isCur
+                              ? 'bg-[#2BCBA4]/20 text-[#6AE0BE] font-semibold'
+                              : 'text-white/85 hover:bg-white/10'
+                          }`}
+                          title={`点击播放：${q.title}`}
+                        >
+                          {i + 1}. {q.title}
+                        </button>
+                      );
+                    })}
                     {videoState.queue.length === 0 && (
-                      <div className="text-[10px] text-white/45">队列是空的</div>
+                      <div className="text-[10px] text-white/45">队列是空的，点上方推荐或贴链接点播</div>
                     )}
                   </div>
                 </div>
               )}
 
-              {/* 容器底边固定，新消息贴着底部出现、旧消息在上方消散，移除时不会把下面的顶走 */}
-              <div className="absolute right-1.5 bottom-1.5 z-20 flex flex-col items-end gap-1 max-w-[64%] pointer-events-none">
+              {/* 容器底边固定，新消息贴着底部出现、旧消息在上方消散 */}
+              <div className="absolute right-1.5 bottom-1.5 z-20 flex flex-col items-end gap-1 max-w-[68%] pointer-events-none">
                 {miniChat.map((m) => (
                   <div
                     key={m.id}
@@ -2126,6 +2348,207 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             draggable={false}
             className="pointer-events-none absolute inset-0 z-[13] w-full h-full select-none"
           />
+        )}
+
+        {/* 小窗专属底部双行互动控栏：进度条 + 播控/静音/表情欢呼/点播/聊天（手机端与电脑小窗共用） */}
+        {isMini && (
+          <div
+            data-testid="cinema-mini-bar"
+            className="flex flex-col gap-1 px-2 py-1.5 bg-[#101A36]/96 text-white shrink-0 border-t border-white/15"
+          >
+            {showBottomControls && !isLiveStream && (
+              <div className="flex items-center gap-1.5">
+                <span className="font-mono tabular-nums text-[9px] text-white/75 min-w-[26px] shrink-0">
+                  {formatSec(displayedPlaySec)}
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={duration}
+                  step={1}
+                  value={displayedPlaySec}
+                  onChange={(e) => {
+                    if (!canControlProgress) return;
+                    const v = Number(e.target.value);
+                    setSeekDraft(v);
+                    if (seekTimerRef.current) window.clearTimeout(seekTimerRef.current);
+                    seekTimerRef.current = window.setTimeout(() => {
+                      seekTimerRef.current = null;
+                      onVideoControl('seek', v);
+                      setSeekDraft(null);
+                    }, 180);
+                  }}
+                  disabled={!canControlProgress}
+                  style={{
+                    background:
+                      uiTheme === 'classic'
+                        ? `linear-gradient(90deg, #4BA3FF 0%, #816BFF ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`
+                        : `linear-gradient(90deg, #FFE24A 0%, #FFB51A ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
+                  }}
+                  className={`flex-1 min-w-[40px] cinema-range ${
+                    canControlProgress ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'
+                  }`}
+                  aria-label="小窗播放进度"
+                />
+                <span className="font-mono tabular-nums text-[9px] text-white/55 min-w-[26px] text-right shrink-0">
+                  {formatSec(duration)}
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-1">
+              {/* Left: Play/Pause + Quick +/-10s + Audio Mute */}
+              <div className="flex items-center gap-1 shrink-0">
+                {showBottomControls && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!canControlProgress) return;
+                      onVideoControl(
+                        videoState.isPlaying ? 'pause' : 'play',
+                        currentPlaybackTime()
+                      );
+                    }}
+                    disabled={!canControlProgress}
+                    className={`w-6 h-6 rounded-full flex items-center justify-center transition-transform ${
+                      canControlProgress
+                        ? 'bg-white text-[#1E2B4D] hover:scale-105 active:scale-95 cursor-pointer'
+                        : 'bg-white/20 text-white/45 cursor-not-allowed'
+                    }`}
+                    title={videoState.isPlaying ? '暂停' : '播放'}
+                    aria-label={videoState.isPlaying ? '暂停播放' : '继续播放'}
+                  >
+                    {videoState.isPlaying ? (
+                      <Pause className="w-3 h-3 fill-current" />
+                    ) : (
+                      <Play className="w-3 h-3 fill-current ml-0.5" />
+                    )}
+                  </button>
+                )}
+
+                {showBottomControls && canControlProgress && !isLiveStream && miniExpanded && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onVideoControl('seek', Math.max(0, currentPlaybackTime() - 10))
+                      }
+                      className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center cursor-pointer"
+                      title="快退 10 秒"
+                      aria-label="快退 10 秒"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onVideoControl(
+                          'seek',
+                          Math.min(Math.max(0, duration - 1), currentPlaybackTime() + 10)
+                        )
+                      }
+                      className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center cursor-pointer"
+                      title="快进 10 秒"
+                      aria-label="快进 10 秒"
+                    >
+                      <RotateCw className="w-3 h-3" />
+                    </button>
+                  </>
+                )}
+
+                {(isVideoStream || isYouTube) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const curMuted = externalMuted ?? muted;
+                      const next = !curMuted;
+                      if (onExternalMutedChange) {
+                        onExternalMutedChange(next);
+                      } else {
+                        setMuted(next);
+                        setAutoplayMuted(false);
+                        const el = videoRef.current;
+                        if (el) {
+                          el.muted = next;
+                          if (!next) el.volume = volume > 0 ? volume : 0.8;
+                        }
+                      }
+                    }}
+                    className="w-6 h-6 rounded-full text-white/85 hover:text-white hover:bg-white/14 inline-flex items-center justify-center cursor-pointer"
+                    title={(externalMuted ?? muted) ? '开启房间声音' : '静音画面'}
+                    aria-label={(externalMuted ?? muted) ? '开启声音' : '静音'}
+                  >
+                    {(externalMuted ?? muted) ? (
+                      <VolumeX className="w-3.5 h-3.5 text-[#5EC4FF]" />
+                    ) : (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {/* Center: Quick Emoji Cheer Chips (Expanded or Wide) */}
+              <div className="flex items-center gap-0.5 overflow-x-auto no-scrollbar min-w-0">
+                {(miniExpanded ? MINI_QUICK_REACTIONS : MINI_QUICK_REACTIONS.slice(0, 3)).map(
+                  (rx) => (
+                    <button
+                      key={rx.emoji}
+                      type="button"
+                      onClick={() => {
+                        onSendMiniReaction?.(rx.emoji, rx.label);
+                        setMiniRecentEmoji(rx.emoji);
+                        window.setTimeout(() => {
+                          setMiniRecentEmoji((prev) => (prev === rx.emoji ? null : prev));
+                        }, 1200);
+                      }}
+                      className="w-6 h-6 rounded-full hover:bg-white/15 active:scale-90 text-xs flex items-center justify-center cursor-pointer shrink-0 transition-transform"
+                      title={`发送互动表情 ${rx.label}`}
+                      aria-label={`发送${rx.label}`}
+                    >
+                      {rx.emoji}
+                    </button>
+                  )
+                )}
+              </div>
+
+              {/* Right: Queue & Chat Drawer Toggles */}
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMiniPanel((p) => (p === 'queue' ? null : 'queue'))}
+                  className={`h-6 px-2 rounded-full flex items-center gap-1 text-[10px] font-bold cursor-pointer transition-colors ${
+                    miniPanel === 'queue'
+                      ? 'bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white'
+                      : 'bg-white/14 hover:bg-white/22 text-white/95'
+                  }`}
+                  title="点播与切换队列"
+                  aria-label="点播"
+                >
+                  <ListVideo className="w-3 h-3" />
+                  <span>点播</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMiniPanel((p) => (p === 'chat' ? null : 'chat'))}
+                  className={`relative h-6 px-2 rounded-full flex items-center gap-1 text-[10px] font-bold cursor-pointer transition-colors ${
+                    miniPanel === 'chat'
+                      ? 'bg-gradient-to-r from-[#2783FF] to-[#2BCBA4] text-white'
+                      : 'bg-white/14 hover:bg-white/22 text-white/95'
+                  }`}
+                  title="聊天与快捷弹幕"
+                  aria-label="聊天"
+                >
+                  <MessageCircle className="w-3 h-3" />
+                  <span>聊天</span>
+                  {miniPanel !== 'chat' && miniMessages.length > miniSeenChat && (
+                    <span className="absolute -top-1 -right-1 min-w-[13px] h-3.5 px-[3px] rounded-full bg-[#F97A42] border border-white text-white text-[9px] font-bold leading-3 text-center">
+                      {Math.min(9, miniMessages.length - miniSeenChat)}
+                    </span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Bottom Modern Music-Player Dock（嵌入模式移至屏幕底缘下方，避免遮挡字幕与原生控条） */}
@@ -2298,6 +2721,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                         const next = !muted;
                         setMuted(next);
                         setAutoplayMuted(false);
+                        onExternalMutedChange?.(next);
                         const el = videoRef.current;
                         if (el) {
                           el.muted = next;
@@ -2328,6 +2752,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                           if (nextVol > 0 && muted) {
                             setMuted(false);
                             setAutoplayMuted(false);
+                            onExternalMutedChange?.(false);
                             const el = videoRef.current;
                             if (el) el.muted = false;
                           }
@@ -2574,58 +2999,111 @@ function drawBuiltinVectorFilm(
   ctx.restore();
 }
 
+function drawRoundedPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 /**
- * 手机跨应用系统画中画期间，把最新的房间聊天气泡叠加绘制到内置影片画布底部，
- * 让用户在其他 App 悬浮观看时也能顺带看到同伴发言。
+ * 手机跨应用系统画中画期间，把观影状态栏、进度条、最新弹幕和互动表情绘制到内置影片画布上，
+ * 让用户在切到微信或桌面悬浮观看时，也能体验类似电脑小窗的房间共看氛围。
  */
-function drawPipChatCaptionOverlay(
+function drawPipCanvasHudOverlay(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  messages: { id: string; name: string; text: string }[]
+  opts: {
+    title: string;
+    viewerCount: number;
+    currentTime: number;
+    duration: number;
+    isPlaying: boolean;
+    messages: { id: string; name: string; text: string }[];
+    reactions: FloatingReaction[];
+  }
 ) {
-  const recent = messages.slice(-2);
-  if (recent.length === 0) return;
-
   ctx.save();
-  ctx.font = '600 13px "Plus Jakarta Sans", "PingFang SC", sans-serif';
+
+  // 1. 顶部轻量化共看信息胶囊
+  const badgeText = `${opts.isPlaying ? '● 共看中' : '❚❚ 已暂停'} · ${opts.title} · ${Math.max(1, opts.viewerCount)}人`;
+  ctx.font = '600 11.5px "Plus Jakarta Sans", "PingFang SC", sans-serif';
   ctx.textBaseline = 'middle';
+  const clippedBadge = badgeText.length > 34 ? `${badgeText.slice(0, 34)}…` : badgeText;
+  const badgeW = Math.min(w - 24, ctx.measureText(clippedBadge).width + 20);
+  drawRoundedPill(ctx, 12, 10, badgeW, 22, 11);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.68)';
+  ctx.fill();
+  ctx.fillStyle = opts.isPlaying ? '#6AE0BE' : '#FCD34D';
+  ctx.fillText(clippedBadge.slice(0, 5), 22, 21);
+  const dotW = ctx.measureText(clippedBadge.slice(0, 5)).width;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(clippedBadge.slice(5), 22 + dotW, 21, Math.max(40, badgeW - 20 - dotW));
 
-  const padX = 12;
-  const pillH = 26;
-  const gap = 6;
-  const startY = h - 14 - (recent.length - 1) * (pillH + gap) - pillH / 2;
-
-  recent.forEach((m, idx) => {
-    const cy = startY + idx * (pillH + gap);
-    const namePart = `${m.name}: `;
-    const maxText = m.text.length > 26 ? `${m.text.slice(0, 26)}…` : m.text;
-    const nameW = ctx.measureText(namePart).width;
-    const textW = ctx.measureText(maxText).width;
-    const pillW = Math.min(w - 28, nameW + textW + padX * 2);
-    const x = 14;
-    const y = cy - pillH / 2;
-    const r = 13;
-
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + pillW - r, y);
-    ctx.quadraticCurveTo(x + pillW, y, x + pillW, y + r);
-    ctx.lineTo(x + pillW, y + pillH - r);
-    ctx.quadraticCurveTo(x + pillW, y + pillH, x + pillW - r, y + pillH);
-    ctx.lineTo(x + r, y + pillH);
-    ctx.quadraticCurveTo(x, y + pillH, x, y + pillH - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#FCD34D';
-    ctx.fillText(namePart, x + padX, cy);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(maxText, x + padX + nameW, cy, Math.max(40, pillW - padX * 2 - nameW));
+  // 2. 右上角实时互动表情浮动
+  const now = Date.now();
+  const activeRx = opts.reactions.filter((r) => now - r.createdAt < 2400).slice(-3);
+  activeRx.forEach((rx, idx) => {
+    const age = (now - rx.createdAt) / 2400;
+    ctx.globalAlpha = Math.max(0, 1 - age * 0.85);
+    ctx.font = '20px sans-serif';
+    ctx.fillText(rx.emoji, w - 36 - idx * 24, 34 - age * 14);
   });
+  ctx.globalAlpha = 1;
+
+  // 3. 底部最新房间聊天气泡
+  const recent = opts.messages.slice(-2);
+  if (recent.length > 0) {
+    ctx.font = '600 12.5px "Plus Jakarta Sans", "PingFang SC", sans-serif';
+    const padX = 11;
+    const pillH = 24;
+    const gap = 5;
+    const startY = h - 18 - (recent.length - 1) * (pillH + gap) - pillH / 2;
+
+    recent.forEach((m, idx) => {
+      const cy = startY + idx * (pillH + gap);
+      const namePart = `${m.name}: `;
+      const maxText = m.text.length > 26 ? `${m.text.slice(0, 26)}…` : m.text;
+      const nameW = ctx.measureText(namePart).width;
+      const textW = ctx.measureText(maxText).width;
+      const pillW = Math.min(w - 24, nameW + textW + padX * 2);
+      const x = 12;
+      const y = cy - pillH / 2;
+
+      drawRoundedPill(ctx, x, y, pillW, pillH, 12);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fill();
+
+      ctx.fillStyle = '#FCD34D';
+      ctx.fillText(namePart, x + padX, cy);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(maxText, x + padX + nameW, cy, Math.max(40, pillW - padX * 2 - nameW));
+    });
+  }
+
+  // 4. 底部极细播放进度条
+  if (opts.duration > 0) {
+    const pct = Math.max(0, Math.min(1, opts.currentTime / opts.duration));
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.fillRect(0, h - 3, w, 3);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(0, h - 3, w * pct, 3);
+  }
 
   ctx.restore();
 }

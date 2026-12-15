@@ -19,7 +19,7 @@ interface MobileJoystickProps {
 }
 
 export const MobileJoystick: React.FC<MobileJoystickProps> = ({
-  uiTheme = 'anime',
+  uiTheme = 'classic',
   onVectorChange,
   isAutoWalking = false,
   onTapToMove,

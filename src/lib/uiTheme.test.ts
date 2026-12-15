@@ -7,11 +7,11 @@ import {
   toggleUiTheme,
 } from './uiTheme';
 
-test('normalizeUiTheme defaults invalid values to anime and preserves classic', () => {
+test('normalizeUiTheme defaults invalid values to classic and preserves anime', () => {
   assert.equal(normalizeUiTheme('anime'), 'anime');
   assert.equal(normalizeUiTheme('classic'), 'classic');
-  assert.equal(normalizeUiTheme(null), 'anime');
-  assert.equal(normalizeUiTheme('unknown'), 'anime');
+  assert.equal(normalizeUiTheme(null), 'classic');
+  assert.equal(normalizeUiTheme('unknown'), 'classic');
 });
 
 test('toggleUiTheme alternates cleanly between anime and classic', () => {

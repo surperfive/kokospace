@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canSourceUseSystemVideoPip,
+  computeMiniDimensions,
+  formatMediaSessionChatArtist,
   formatPipFallbackHint,
   isInAppWebViewUserAgent,
   resolvePipCapability,
@@ -64,5 +66,34 @@ describe('mobilePip helpers', () => {
     assert.match(formatPipFallbackHint('mp4', 'unsupported', wxUa), /微信\/内置浏览器/);
     assert.match(formatPipFallbackHint('mp4', 'not-ready', safariUa), /缓冲加载/);
     assert.match(formatPipFallbackHint('mp4', 'unsupported', safariUa), /页面内小窗/);
+  });
+
+  it('computes compact vs expanded mini-window dimensions within mobile safe bounds', () => {
+    const compact = computeMiniDimensions(390, 844, false, false);
+    const expanded = computeMiniDimensions(390, 844, true, true);
+
+    assert.ok(compact.width >= 240 && compact.width <= 312);
+    assert.ok(expanded.width > compact.width && expanded.width <= 374);
+    assert.ok(expanded.height > compact.height);
+    assert.ok(expanded.height <= 844 - 156);
+  });
+
+  it('formats live chat preview and fallback viewer count for Media Session artist field', () => {
+    assert.equal(
+      formatMediaSessionChatArtist({
+        latestChat: { name: '旅人415', text: '这段火箭发射太帅了！' },
+        roomName: '月夜星河影音厅',
+        viewerCount: 3,
+      }),
+      '💬 旅人415: 这段火箭发射太帅了！'
+    );
+    assert.equal(
+      formatMediaSessionChatArtist({
+        latestChat: null,
+        roomName: '月夜星河影音厅',
+        viewerCount: 4,
+      }),
+      '月夜星河影音厅 · 4人共看'
+    );
   });
 });

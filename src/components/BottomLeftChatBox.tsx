@@ -79,7 +79,7 @@ const MINI_PEER_BUBBLE_CLASS: Record<ChatChannel, string> = {
 };
 
 export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
-  uiTheme = 'anime',
+  uiTheme = 'classic',
   messages,
   players,
   localPlayerId,

@@ -217,3 +217,77 @@ export async function exitVideoElementPip(
 
   return exited;
 }
+
+export interface MiniDimensions {
+  width: number;
+  height: number;
+}
+
+/**
+ * Compute responsive dimensions for the in-page mini-window.
+ * Supports compact corner mode (while roaming the room) and expanded mode
+ * (comfortable chat/queue browsing on narrow mobile screens).
+ */
+export function computeMiniDimensions(
+  viewportWidth: number,
+  viewportHeight: number,
+  expanded: boolean,
+  hasActivePanel: boolean = false
+): MiniDimensions {
+  const safeW = Math.max(280, viewportWidth);
+  const safeH = Math.max(420, viewportHeight);
+
+  if (expanded) {
+    const width = Math.round(Math.min(safeW - 16, 404));
+    const chromeHeight = hasActivePanel && safeW < 520 ? 188 : 96;
+    const rawHeight = Math.round(width * (9 / 16)) + chromeHeight;
+    const maxAllowedH = Math.max(230, safeH - 156);
+    return {
+      width,
+      height: Math.min(rawHeight, maxAllowedH),
+    };
+  }
+
+  const width = Math.round(Math.min(safeW * 0.68, 312));
+  const chromeHeight = hasActivePanel ? 132 : 82;
+  const rawHeight = Math.round(width * (9 / 16)) + chromeHeight;
+  const maxAllowedH = Math.max(200, safeH - 160);
+  return {
+    width,
+    height: Math.min(rawHeight, maxAllowedH),
+  };
+}
+
+/**
+ * Format Media Session `artist` line so mobile lockscreen / OS PiP media cards
+ * display live room chat previews while switching to other apps.
+ */
+export function formatMediaSessionChatArtist(opts: {
+  latestChat?: { name: string; text: string } | null;
+  roomName?: string;
+  viewerCount?: number;
+}): string {
+  const { latestChat, roomName = '2D 社交观影空间', viewerCount = 1 } = opts;
+  if (latestChat && latestChat.text.trim()) {
+    const cleanText = latestChat.text.trim().replace(/\s+/g, ' ');
+    const clipped = cleanText.length > 26 ? `${cleanText.slice(0, 26)}…` : cleanText;
+    return `💬 ${latestChat.name}: ${clipped}`;
+  }
+  return `${roomName} · ${Math.max(1, viewerCount)}人共看`;
+}
+
+export const MINI_QUICK_REACTIONS: readonly { emoji: string; label: string }[] = [
+  { emoji: '👏', label: '鼓掌' },
+  { emoji: '❤️', label: '比心' },
+  { emoji: '🔥', label: '好燃' },
+  { emoji: '😂', label: '笑死' },
+  { emoji: '✨', label: '绝了' },
+];
+
+export const MINI_QUICK_PHRASES: readonly string[] = [
+  '666 🔥',
+  '这段太好看了',
+  '哈哈哈哈 😂',
+  '求切下一部 🎬',
+];
+

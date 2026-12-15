@@ -42,7 +42,7 @@ interface DraggableToolDockProps {
 }
 
 export const DraggableToolDock: React.FC<DraggableToolDockProps> = ({
-  uiTheme = 'anime',
+  uiTheme = 'classic',
   collapsed,
   onToggleCollapse,
   isSitting,
