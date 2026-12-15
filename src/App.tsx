@@ -1,21 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ShoppingBag,
   Mic,
   MicOff,
   Megaphone,
   Smile,
-  MessageCircle,
-  Map as MapIcon,
-  ListVideo,
-  UserCog,
   Share2,
   Check,
   Power,
   RefreshCw,
-  ChevronDown,
-  Settings,
-  Sparkles,
   Armchair,
   ArrowUpFromLine,
   Hand,
@@ -23,6 +15,13 @@ import {
   Smartphone,
   Maximize2,
   Radio,
+  Map as MapIcon,
+  ShoppingBag,
+  ListVideo,
+  MessageCircle,
+  UserCog,
+  Settings,
+  Palette,
 } from 'lucide-react';
 import {
   AvatarConfig,
@@ -74,6 +73,27 @@ import { ShopModal } from './components/ShopModal';
 import { MobileBottomSheet } from './components/MobileBottomSheet';
 import { MobileChatSheet } from './components/MobileChatSheet';
 import { MobileSettingsSheet } from './components/MobileSettingsSheet';
+import { AnimeProfileAvatar, ChatAvatarBadge } from './components/ChatAvatarBadge';
+import {
+  ComicChatBubbleIcon,
+  ComicClapperboardIcon,
+  ComicDiamondEmblem,
+  ComicExpandIcon,
+  ComicGearIcon,
+  ComicHeroSparks,
+  ComicMapIcon,
+  ComicShareIcon,
+  ComicShopIcon,
+  ComicThemeSwitchIcon,
+  ComicWardrobeIcon,
+} from './components/AnimeHudIcons';
+import {
+  getUiThemeMeta,
+  loadUiTheme,
+  saveUiTheme,
+  toggleUiTheme,
+  type UiTheme,
+} from './lib/uiTheme';
 import {
   computeChannelUnreadCounts,
   filterMessagesByChannel,
@@ -93,6 +113,10 @@ import {
   type ShopState,
 } from './lib/shopCatalog';
 import { useDocumentPip } from './hooks/useDocumentPip';
+import {
+  formatPipFallbackHint,
+  isSystemVideoPipSupported,
+} from './lib/mobilePip';
 import {
   computeSocialLevel,
   computeUnreadChatCount,
@@ -210,6 +234,8 @@ export default function App() {
   const [isTheaterFocused, setIsTheaterFocused] = useState(false);
   /** 小窗模式：巨幕缩成可拖动的浮窗，和影院聚焦互斥 */
   const [isMiniPlayer, setIsMiniPlayer] = useState(false);
+  /** 手机/浏览器系统级视频画中画（跨 App 悬浮小窗）是否正在播放 */
+  const [isSystemPipActive, setIsSystemPipActive] = useState(false);
   /** 竖屏手游单活动底栏抽屉状态机（同时只打开一个面板） */
   const [activeSheet, setActiveSheet] = useState<SheetId>(null);
   /** 竖屏手游配置开关 */
@@ -222,6 +248,7 @@ export default function App() {
     const saved = localStorage.getItem('koko_show_chat_ticker');
     return saved === null ? true : saved === '1';
   });
+  const [uiTheme, setUiTheme] = useState<UiTheme>(() => loadUiTheme());
   const [isWideDesktop, setIsWideDesktop] = useState(false);
   const [rightRailCollapsed, setRightRailCollapsed] = useState(false);
   const [activeChatChannel, setActiveChatChannel] = useState<ChatChannel>('room');
@@ -1101,35 +1128,83 @@ export default function App() {
     showToast('已断开房间连接，点「重新连接」恢复');
   };
 
+  const systemVideoPipSupported = useMemo(() => isSystemVideoPipSupported(), []);
+
   /**
-   * 底栏「小窗」= 一步到位：直接弹出系统级悬浮窗（Document PiP），不再先开页面内小窗。
-   * 只有浏览器不支持 / 开窗失败时才回落到页面内小窗，并在 toast 里说明。
+   * 快捷栏「小窗」= 一步到位跨应用小窗：
+   *  1. 桌面 Chrome/Edge：弹出可互动的独立悬浮窗（Document PiP）
+   *  2. 手机 iOS Safari / Android Chrome / 桌面 Safari：弹出系统级视频画中画（可切到其他 App 悬浮观看）
+   *  3. 若当前片源为跨域 iframe（B站/YouTube）或内置 WebView 限制，则自动回落到页面内可拖动小窗并给出说明
    */
   const handleToggleMini = useCallback(async () => {
+    if (isSystemPipActive) {
+      await canvasControlRef.current?.exitSystemPip();
+      setIsSystemPipActive(false);
+      showToast('已关闭系统画中画小窗');
+      return;
+    }
     if (isMiniPlayer) {
       pip.close();
       setIsMiniPlayer(false);
       return;
     }
     setIsTheaterFocused(false);
-    // 先趁手势还在，让主屏把声音打开（小窗自己开声音会被自动播放策略拦掉）
+    // 先趁用户手势还在，把主屏声音打开
     setUnmuteSignal((n) => n + 1);
-    // 先开窗再挂载：避免页面内小窗闪一下再跳进悬浮窗
-    const ok = await pip.open();
-    setIsMiniPlayer(true);
-    if (!ok) showToast('这个浏览器不支持独立悬浮窗，先用页面内小窗（Chrome / Edge 可弹出）');
-  }, [isMiniPlayer, pip, showToast]);
 
-  /** 页面内小窗顶栏的「独立窗口」按钮（只在回落模式里出现） */
+    // 路径 A：桌面端支持 Document PiP（带聊天与点播的完整独立悬浮窗）
+    if (pip.supported) {
+      const ok = await pip.open();
+      if (ok) {
+        setIsMiniPlayer(true);
+        return;
+      }
+    }
+
+    // 路径 B：手机端 / Safari / 标准 Video PiP（跨程序系统级画中画悬浮窗）
+    if (systemVideoPipSupported && canvasControlRef.current) {
+      const res = await canvasControlRef.current.toggleSystemPip();
+      if (res.ok && res.active) {
+        setIsSystemPipActive(true);
+        showToast('已开启跨应用画中画小窗，切回桌面或其他 App 也能悬浮观看');
+        return;
+      }
+      setIsMiniPlayer(true);
+      showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, res.reason));
+      return;
+    }
+
+    // 路径 C：不支持系统级悬浮窗时回落到页面内可拖动小窗
+    setIsMiniPlayer(true);
+    showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, 'unsupported'));
+  }, [isSystemPipActive, isMiniPlayer, pip, systemVideoPipSupported, showToast]);
+
+  /** 页面内小窗顶栏的「跨应用小窗」按钮（在回落模式下可一键尝试弹出系统画中画） */
   const handleTogglePip = useCallback(async () => {
     if (pip.container) {
       pip.close();
       return;
     }
-    const ok = await pip.open();
-    if (!ok) showToast('当前浏览器不支持独立悬浮窗，请用 Chrome / Edge 打开');
-    else showToast('已弹出独立悬浮窗，切到别的应用也能继续看');
-  }, [pip, showToast]);
+    if (pip.supported) {
+      const ok = await pip.open();
+      if (ok) {
+        showToast('已弹出独立悬浮窗，切到别的应用也能继续看');
+        return;
+      }
+    }
+    if (systemVideoPipSupported && canvasControlRef.current) {
+      const res = await canvasControlRef.current.toggleSystemPip();
+      if (res.ok && res.active) {
+        setIsMiniPlayer(false);
+        setIsSystemPipActive(true);
+        showToast('已开启跨应用画中画小窗，切到其他 App 也能继续看');
+        return;
+      }
+      showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, res.reason));
+      return;
+    }
+    showToast(formatPipFallbackHint(videoStateRef.current.currentItem.sourceType, 'unsupported'));
+  }, [pip, systemVideoPipSupported, showToast]);
 
   const handleToggleTheaterFocus = useCallback(() => {
     setIsTheaterFocused((prev) => {
@@ -1137,17 +1212,12 @@ export default function App() {
       if (next) {
         setIsMiniPlayer(false);
         pip.close();
+        void canvasControlRef.current?.exitSystemPip();
+        setIsSystemPipActive(false);
       }
       return next;
     });
   }, [pip]);
-
-  // 页面内回落模式（不支持 PiP 时）才需要这句提示
-  useEffect(() => {
-    if (isMiniPlayer && !pip.container) {
-      showToast('已打开小窗 · 拖动顶栏可移动，点 ✕ 关闭（大屏照常在房间里播）');
-    }
-  }, [isMiniPlayer, pip.container, showToast]);
 
   /**
    * 新聊天消息 → 塞进小窗气泡队列。
@@ -1810,6 +1880,8 @@ export default function App() {
   };
 
   const socialLevel = computeSocialLevel(chatHistory.length, videoState.queue.length);
+  const socialXpScore = Math.max(0, chatHistory.length) + Math.max(0, videoState.queue.length) * 2;
+  const socialXpPct = Math.min(100, Math.max(38, (((socialXpScore % 4) + 1) / 4) * 100));
 
   const contextActionBtnClass =
     contextAction.variant === 'warm'
@@ -1831,7 +1903,7 @@ export default function App() {
       case 'drop':
         return <ArrowDownToLine className="w-5 h-5 stroke-[2.6]" />;
       default:
-        return <Sparkles className="w-5 h-5 stroke-[2.5]" />;
+        return <Megaphone className="w-[21px] h-[21px] stroke-[2.3]" />;
     }
   };
 
@@ -1855,8 +1927,28 @@ export default function App() {
     showToast(`正在前往「${seat.label || '观影座位'}」…`);
   };
 
+  const handleSelectUiTheme = useCallback(
+    (next: UiTheme) => {
+      if (next === uiTheme) return;
+      setUiTheme(next);
+      saveUiTheme(next);
+      showToast(`已切换为「${getUiThemeMeta(next).name}」界面`);
+    },
+    [uiTheme, showToast]
+  );
+
+  const handleToggleUiTheme = useCallback(() => {
+    const next = toggleUiTheme(uiTheme);
+    setUiTheme(next);
+    saveUiTheme(next);
+    showToast(`已切换为「${getUiThemeMeta(next).name}」界面`);
+  }, [uiTheme, showToast]);
+
   return (
-    <div className="relative w-full h-[100dvh] candy-sky-bg flex items-center justify-center overflow-hidden">
+    <div
+      data-ui-theme={uiTheme}
+      className="relative w-full h-[100dvh] candy-sky-bg flex items-center justify-center overflow-hidden"
+    >
       {/* Desktop Outer Stage Ratio Switcher (only shown when top info bar is hidden, e.g. welcome screen or theater focus) */}
       {(!hasEnteredRoom || isTheaterFocused) && (
         <button
@@ -1899,6 +1991,8 @@ export default function App() {
               pipContainer={pip.container}
               onTogglePip={handleTogglePip}
               pipSupported={pip.supported}
+              canUseSystemPip={systemVideoPipSupported}
+              onSystemPipChange={setIsSystemPipActive}
               unmuteSignal={unmuteSignal}
               miniChat={miniChatFeed}
               onOpenChat={() => openOrToggleSheet('chat')}
@@ -1930,134 +2024,271 @@ export default function App() {
               canvasControlRef={canvasControlRef}
               onHudContextChange={setHudContext}
               hideLegacyControls
+              uiTheme={uiTheme}
             />
           )}
 
           {/* =================================================================
-              ZONE 1: Unified Top Glass Info Module (Avatar + Name + Level + Room + Actions)
+              ZONE 1: Top HUD (Switches cleanly between Neo-Pop Anime & Cloud-Candy Glass)
              ================================================================= */}
-          {hasEnteredRoom && !isTheaterFocused && (
+          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'anime' && (
             <header
-              className={`absolute z-30 pointer-events-none ${
+              className={`absolute z-30 pointer-events-none flex items-start justify-between gap-2 ${
                 isWideDesktop ? 'top-3 inset-x-4' : 'top-2.5 inset-x-2.5'
               }`}
             >
+              {/* Left: Crisp Anime Profile Card (Chibi Avatar + Name + Lv + Diamond Emblem + Yellow XP Bar) */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('room')}
+                className={`pointer-events-auto anime-profile-card h-[56px] pl-1.5 pr-2.5 flex items-center gap-2 cursor-pointer text-left ${
+                  isWideDesktop ? 'w-[240px]' : 'w-[196px] max-w-[54%]'
+                }`}
+                title={`${currentMapTheme.name} · ${Math.max(1, players.length)}人在线（点击查看房间成员）`}
+                aria-label={`${playerName} Lv.${socialLevel} ${currentMapTheme.name} ${Math.max(1, players.length)}人在线`}
+              >
+                <AnimeProfileAvatar avatar={avatar} name={playerName} />
+                <div className="min-w-0 flex-1 flex flex-col justify-center gap-[3px]">
+                  <div className="flex items-center justify-between gap-1 min-w-0">
+                    <span className="font-display text-[13px] font-black text-[#1E263B] leading-none truncate">
+                      {playerName}
+                    </span>
+                    <ComicDiamondEmblem className="w-[18px] h-[18px] shrink-0" />
+                  </div>
+                  <div className="flex items-center gap-1 leading-none min-w-0">
+                    <span className="text-[10.5px] font-extrabold text-[#2B364F] tabular-nums shrink-0">
+                      Lv.{socialLevel}
+                    </span>
+                    <span className="text-[9.5px] font-bold text-[#7A8BAE]" aria-hidden="true">·</span>
+                    <span className="text-[9.5px] font-bold text-[#607399] truncate">
+                      {manuallyDisconnected ? '已离线' : `${Math.max(1, players.length)}人在线`}
+                    </span>
+                  </div>
+                  {/* Yellow-on-Slate Comic Progress Bar */}
+                  <div
+                    className="w-full h-[8px] rounded-full bg-[#414D66] border-[1.5px] border-[#232B42] overflow-hidden mt-[1px]"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#FFE54D] via-[#FFD124] to-[#FFB314] transition-[width] duration-300"
+                      style={{ width: `${socialXpPct}%` }}
+                    />
+                  </div>
+                </div>
+              </button>
+
+              {/* Right: Separate Crisp Comic Squircle Action Buttons + One-Tap UI Theme Switch */}
               <div
-                className={`pointer-events-auto h-[50px] pl-1.5 pr-1.5 rounded-[22px] hud-top-glass flex items-center justify-between gap-2 transition-[max-width] duration-200 ${
-                  isWideDesktop ? 'max-w-[500px] mx-auto w-full' : 'w-full'
+                className={`pointer-events-auto flex items-center shrink-0 ${
+                  isWideDesktop ? 'gap-2' : 'gap-1.5'
                 }`}
               >
-                {/* Left: Integrated Player Profile, Level & Room Status */}
                 <button
                   type="button"
-                  onClick={() => openOrToggleSheet('room')}
-                  className="flex-1 min-w-0 h-10 pr-2 rounded-[18px] hover:bg-white/60 transition-colors flex items-center gap-2.5 cursor-pointer text-left"
-                  title="房间成员与联机设置"
+                  onClick={() => {
+                    playTapSfx();
+                    handleToggleUiTheme();
+                  }}
+                  className={`${
+                    isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
+                  } anime-top-btn flex items-center justify-center cursor-pointer`}
+                  title="切换为「清新云糖」界面风格"
+                  aria-label="切换界面风格"
                 >
-                  <span
-                    className="w-9 h-9 rounded-full border-2 border-white shadow-[0_3px_10px_rgba(32,62,148,0.22)] shrink-0 flex items-center justify-center text-white text-xs font-extrabold"
-                    style={{ backgroundColor: avatar.hairColor }}
-                  >
-                    {playerName.slice(0, 1)}
-                  </span>
-                  <div className="min-w-0 flex-1 leading-tight">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-display text-[13px] font-extrabold text-[#17367F] truncate">
-                        {playerName}
-                      </span>
-                      <span className="hud-level-tag px-1.5 py-[1px] rounded-full text-[9px] font-extrabold tabular-nums tracking-tight shrink-0">
-                        Lv.{socialLevel}
-                      </span>
-                    </div>
-                    <div className="text-[10px] font-semibold text-[#5370B3] truncate flex items-center gap-1 mt-0.5">
-                      <span className="truncate">{currentMapTheme.name}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums shrink-0">{Math.max(1, players.length)}人在线</span>
-                      {manuallyDisconnected && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-[#DC3E55] shrink-0">离线</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#4970C6] shrink-0 stroke-[2.5]" />
+                  <ComicThemeSwitchIcon className="w-[21px] h-[21px]" />
                 </button>
 
-                {/* Subtle hairline divider inside the unified module */}
-                <span className="w-px h-6 bg-[#98B4EE]/35 shrink-0" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    setIsWideDesktop((v) => !v);
+                  }}
+                  className={`${
+                    isWideDesktop
+                      ? 'flex h-[42px] px-2.5 gap-1'
+                      : 'hidden min-[540px]:flex w-[38px] h-[38px] justify-center'
+                  } anime-top-btn text-[11px] font-extrabold items-center cursor-pointer whitespace-nowrap`}
+                  title={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
+                  aria-label={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
+                >
+                  {isWideDesktop ? (
+                    <>
+                      <Smartphone className="w-4 h-4 stroke-[2.4] shrink-0" />
+                      <span>竖屏</span>
+                    </>
+                  ) : (
+                    <ComicExpandIcon className="w-[21px] h-[21px]" />
+                  )}
+                </button>
 
-                {/* Right: Unified Wide/Portrait Switch, Share & Settings Controls */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTapSfx();
-                      setIsWideDesktop((v) => !v);
-                    }}
-                    className={`${
-                      isWideDesktop ? 'flex' : 'hidden min-[540px]:flex'
-                    } h-8 px-2.5 rounded-[13px] bg-[#EEF3FF]/95 border border-[#CFDDFC]/85 text-[#2E58C2] hover:bg-white shadow-[0_2px_6px_rgba(46,90,198,0.1)] text-[11px] font-extrabold items-center gap-1 cursor-pointer transition-all whitespace-nowrap`}
-                    title={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
-                    aria-label={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
-                  >
-                    {isWideDesktop ? (
-                      <>
-                        <Smartphone className="w-3.5 h-3.5 shrink-0" />
-                        <span>竖屏</span>
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>宽屏</span>
-                      </>
-                    )}
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playActionSfx();
+                    copyInviteLink();
+                  }}
+                  className={`${
+                    isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
+                  } flex items-center justify-center cursor-pointer ${
+                    copiedLink ? 'anime-top-btn-active' : 'anime-top-btn'
+                  }`}
+                  title="复制房间邀请链接"
+                  aria-label="邀请好友"
+                >
+                  {copiedLink ? (
+                    <Check className="w-5 h-5 stroke-[2.8] text-[#15803D]" />
+                  ) : (
+                    <ComicShareIcon className="w-[21px] h-[21px]" />
+                  )}
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playActionSfx();
-                      copyInviteLink();
-                    }}
-                    className={`w-9 h-9 rounded-[14px] flex items-center justify-center cursor-pointer transition-colors ${
-                      copiedLink
-                        ? 'bg-[#E5FAF2] text-[#119E6E]'
-                        : 'text-[#315BC2] hover:bg-white/75'
-                    }`}
-                    title="复制房间邀请链接"
-                    aria-label="邀请好友"
-                  >
-                    {copiedLink ? (
-                      <Check className="w-4 h-4 stroke-[2.8]" />
-                    ) : (
-                      <Share2 className="w-4 h-4 stroke-[2.3]" />
-                    )}
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => openOrToggleSheet('settings')}
+                  className={`relative ${
+                    isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
+                  } flex items-center justify-center cursor-pointer ${
+                    activeSheet === 'settings' ? 'anime-top-btn-active' : 'anime-top-btn'
+                  }`}
+                  title="游戏设置"
+                  aria-label="游戏设置"
+                >
+                  <ComicGearIcon className="w-[22px] h-[22px]" />
+                  {activeSheet !== 'settings' && (
+                    <span
+                      className="pointer-events-none absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF4A5C] border-[1.8px] border-white shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              </div>
+            </header>
+          )}
 
-                  <button
-                    type="button"
-                    onClick={() => openOrToggleSheet('settings')}
-                    className={`w-9 h-9 rounded-[14px] flex items-center justify-center cursor-pointer transition-all ${
-                      activeSheet === 'settings'
-                        ? 'hud-dock-item-active'
-                        : 'text-[#315BC2] hover:bg-white/75'
-                    }`}
-                    title="游戏设置"
-                    aria-label="游戏设置"
-                  >
-                    <Settings className="w-4 h-4 stroke-[2.3]" />
-                  </button>
+          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'classic' && (
+            <header
+              className={`absolute z-30 pointer-events-none flex items-center justify-between gap-2 ${
+                isWideDesktop ? 'top-3 inset-x-4' : 'top-2.5 inset-x-2.5'
+              }`}
+            >
+              {/* Classic Left: Translucent Frosted Room & Player Capsule */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('room')}
+                className={`pointer-events-auto classic-top-pill h-[48px] pl-2 pr-3 rounded-full flex items-center gap-2 cursor-pointer text-left hover:brightness-[1.02] transition-transform active:scale-[0.98] ${
+                  isWideDesktop ? 'max-w-[260px]' : 'max-w-[54%]'
+                }`}
+                title={`${currentMapTheme.name} · ${Math.max(1, players.length)}人在线（点击查看房间成员）`}
+                aria-label={`${playerName} Lv.${socialLevel} ${currentMapTheme.name} ${Math.max(1, players.length)}人在线`}
+              >
+                <ChatAvatarBadge
+                  size="md"
+                  avatar={avatar}
+                  name={playerName}
+                  isMe
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-display text-[12.5px] font-extrabold text-[#1E47A3] leading-none truncate">
+                      {playerName}
+                    </span>
+                    <span className="px-1.5 py-[2px] rounded-full bg-gradient-to-r from-[#5B7BFF] to-[#8458FA] text-white text-[9.5px] font-extrabold leading-none tabular-nums shrink-0">
+                      Lv.{socialLevel}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 mt-1 text-[10px] font-semibold text-[#5E7BB8] leading-none min-w-0">
+                    <span className="truncate">{currentMapTheme.name}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="shrink-0 tabular-nums">
+                      {manuallyDisconnected ? '已离线' : `${Math.max(1, players.length)}人在线`}
+                    </span>
+                  </div>
                 </div>
+              </button>
+
+              {/* Classic Right: Unified Frosted White Pill Action Group */}
+              <div className="pointer-events-auto classic-top-pill h-[42px] px-1.5 rounded-full flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    handleToggleUiTheme();
+                  }}
+                  className="h-8 px-2 rounded-full text-[#3C66CC] hover:bg-[#EDF4FF] flex items-center gap-1 text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap"
+                  title="切换为「波普漫绘」界面风格"
+                  aria-label="切换界面风格"
+                >
+                  <Palette className="w-4 h-4 stroke-[2.3] shrink-0" />
+                  {isWideDesktop && <span>漫绘风</span>}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    setIsWideDesktop((v) => !v);
+                  }}
+                  className={`${
+                    isWideDesktop ? 'flex px-2 gap-1' : 'hidden min-[540px]:flex w-8 justify-center'
+                  } h-8 rounded-full text-[#3C66CC] hover:bg-[#EDF4FF] items-center text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap`}
+                  title={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
+                  aria-label={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
+                >
+                  {isWideDesktop ? (
+                    <>
+                      <Smartphone className="w-3.5 h-3.5 stroke-[2.3]" />
+                      <span>竖屏</span>
+                    </>
+                  ) : (
+                    <Maximize2 className="w-4 h-4 stroke-[2.3]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playActionSfx();
+                    copyInviteLink();
+                  }}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                    copiedLink
+                      ? 'bg-[#E3FBF3] text-[#12966D]'
+                      : 'text-[#3C66CC] hover:bg-[#EDF4FF]'
+                  }`}
+                  title="复制房间邀请链接"
+                  aria-label="邀请好友"
+                >
+                  {copiedLink ? (
+                    <Check className="w-4 h-4 stroke-[2.6]" />
+                  ) : (
+                    <Share2 className="w-4 h-4 stroke-[2.3]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openOrToggleSheet('settings')}
+                  className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                    activeSheet === 'settings'
+                      ? 'bg-gradient-to-r from-[#4B7BFF] to-[#7C5CFF] text-white'
+                      : 'text-[#3C66CC] hover:bg-[#EDF4FF]'
+                  }`}
+                  title="游戏设置"
+                  aria-label="游戏设置"
+                >
+                  <Settings className="w-4 h-4 stroke-[2.3]" />
+                </button>
               </div>
             </header>
           )}
 
           {/* =================================================================
-              ZONE 2: Draggable Floating Glass Tool Dock (Free Drag + Edge Snap + Blue-Purple Active)
+              ZONE 2: Draggable Floating Tool Dock (Comic Tiles vs Frosted Glass Rail)
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
             <DraggableToolDock
+              uiTheme={uiTheme}
               collapsed={rightRailCollapsed}
               onToggleCollapse={() => {
                 playTapSfx();
@@ -2065,7 +2296,7 @@ export default function App() {
               }}
               isSitting={hudContext.isSitting}
               isPixelOpen={activeSheet === 'pixel'}
-              isMiniPlayer={isMiniPlayer}
+              isMiniPlayer={isMiniPlayer || isSystemPipActive}
               isDocsOpen={activeSheet === 'docs'}
               onFindSeat={handleAutoFindSeat}
               onTogglePixel={() => openOrToggleSheet('pixel')}
@@ -2108,6 +2339,7 @@ export default function App() {
              ================================================================= */}
           {hasEnteredRoom && !isTheaterFocused && !isEditingScene && showChatTicker && (
             <BottomLeftChatBox
+              uiTheme={uiTheme}
               messages={chatHistory}
               players={players}
               localPlayerId={localPlayerId}
@@ -2131,10 +2363,11 @@ export default function App() {
           {hasEnteredRoom && showJoystick && !isTheaterFocused && !isEditingScene && (
             <div
               className={`absolute z-30 ${
-                isWideDesktop ? 'left-5 bottom-4' : 'left-3.5 bottom-[78px]'
+                isWideDesktop ? 'left-5 bottom-4' : 'left-3 bottom-[86px]'
               }`}
             >
               <MobileJoystick
+                uiTheme={uiTheme}
                 onVectorChange={setJoystickVec}
                 isAutoWalking={hudContext.isAutoWalking}
                 onTapToMove={(clientX, clientY) =>
@@ -2151,7 +2384,7 @@ export default function App() {
           {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
             <div
               className={`absolute z-30 flex items-end gap-2.5 ${
-                isWideDesktop ? 'right-5 bottom-4' : 'right-3.5 bottom-[78px]'
+                isWideDesktop ? 'right-5 bottom-4' : 'right-3 bottom-[86px]'
               }`}
             >
               {/* Quiet Frosted Secondary Mini-Orbs (Emoji + Spatial Mic) */}
@@ -2249,129 +2482,295 @@ export default function App() {
           )}
 
           {/* =================================================================
-              ZONE 4: Refined 5-Tab Bottom Navigation Bar (Gradient Active Capsule, No Heavy White Borders)
+              ZONE 4: Bottom Dock (Neo-Pop Dark-Slate vs Classic Cloud-Candy Frosted Capsule)
              ================================================================= */}
-          {hasEnteredRoom && !isTheaterFocused && (
+          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'anime' && (
             <nav
               aria-label="主功能导航"
               className={
                 isWideDesktop
-                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(452px,calc(100%-256px))] min-w-[260px] z-30 hud-bottom-nav-wide rounded-[22px] px-2.5 py-2 grid grid-cols-5 items-center gap-1'
-                  : 'absolute bottom-0 inset-x-0 z-30 candy-bottom-nav px-2.5 pt-2 pb-safe grid grid-cols-5 items-center gap-1'
+                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(476px,calc(100%-240px))] min-w-[330px] z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-[1fr_1fr_1.65fr_1fr_1fr] items-end gap-1.5'
+                  : 'absolute bottom-2 inset-x-2 z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-[1fr_1fr_1.65fr_1fr_1fr] items-end gap-1.5'
               }
             >
-              {/* Tab 1: Space / Scene */}
+              {/* Tab 1: 地图 (Scene / Maps) */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('scene')}
-                className={`h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
-                  activeSheet === 'scene'
-                    ? 'hud-nav-pill-active'
-                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
-                }`}
+                className="group flex flex-col items-center cursor-pointer focus:outline-none"
+                aria-label="地图"
               >
-                <MapIcon className="w-[19px] h-[19px] stroke-[2.2]" />
-                <span className="text-[10px] font-bold leading-none">空间</span>
+                <span
+                  className={`w-full h-[38px] -mt-2 flex items-center justify-center ${
+                    activeSheet === 'scene' ? 'anime-nav-card-active' : 'anime-nav-card'
+                  }`}
+                >
+                  <ComicMapIcon className="w-[34px] h-[30px] -mt-1.5" />
+                </span>
+                <span
+                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
+                    activeSheet === 'scene' ? 'text-[#FFD83B]' : 'text-white'
+                  }`}
+                >
+                  地图
+                </span>
               </button>
 
-              {/* Tab 2: Starlight Shop */}
+              {/* Tab 2: 换装 (Avatar / Wardrobe) */}
               <button
                 type="button"
-                onClick={() => openOrToggleSheet('shop')}
-                className={`relative h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
-                  activeSheet === 'shop'
-                    ? 'hud-nav-pill-active'
-                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
-                }`}
+                onClick={() => openOrToggleSheet('avatar')}
+                className="group flex flex-col items-center cursor-pointer focus:outline-none"
+                aria-label="换装"
               >
-                <div className="relative">
-                  <ShoppingBag className="w-[19px] h-[19px] stroke-[2.2]" />
-                  {hasDailyShopReward && activeSheet !== 'shop' && (
-                    <span
-                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full bg-[#F59E0B] ring-1 ring-white"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-                <span className="text-[10px] font-bold leading-none">商店</span>
+                <span
+                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
+                    activeSheet === 'avatar' ? 'anime-nav-card-active' : 'anime-nav-card'
+                  }`}
+                >
+                  <ComicWardrobeIcon className="w-[34px] h-[30px] -mt-1" />
+                </span>
+                <span
+                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
+                    activeSheet === 'avatar' ? 'text-[#FFD83B]' : 'text-white'
+                  }`}
+                >
+                  换装
+                </span>
               </button>
 
-              {/* Tab 3 (Center Raised Hero Medallion: Video Queue + Embedded AI 点播) */}
+              {/* Tab 3: Center Hero Skewed Gold 点播 Marquee Slab */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('queue')}
-                className="group relative h-11 flex flex-col items-center justify-end pb-[5px] cursor-pointer focus:outline-none"
+                className="group relative flex flex-col items-center justify-end cursor-pointer focus:outline-none"
                 aria-label="点播与 AI 点播"
               >
-                <span
-                  className={`-mt-7 mb-0.5 w-[48px] h-[48px] hud-nav-center-orb flex items-center justify-center shrink-0 ${
-                    activeSheet === 'queue' ? 'hud-nav-center-orb-active' : ''
+                {/* Floating comic sparks above top-right corner */}
+                <ComicHeroSparks className="pointer-events-none absolute -top-[42px] right-1 z-20 w-7 h-5 drop-shadow-[0_1.5px_0_rgba(35,43,66,0.22)] transition-transform duration-150 group-hover:-translate-y-0.5" />
+
+                {/* Skewed sunshine-gold marquee slab */}
+                <div
+                  className={`relative z-10 -mt-6 w-full h-[52px] px-1.5 flex items-center justify-center gap-0.5 ${
+                    activeSheet === 'queue'
+                      ? 'anime-hero-vod-slab anime-hero-vod-slab-active'
+                      : 'anime-hero-vod-slab'
                   }`}
                 >
-                  <ListVideo className="w-[22px] h-[22px] stroke-[2.4] drop-shadow-[0_1px_2px_rgba(24,42,118,0.32)]" />
-                  {videoState.queue.length > 0 ? (
-                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF6847] text-white text-[9.5px] font-extrabold tabular-nums ring-2 ring-white flex items-center justify-center shadow-sm">
+                  <ComicClapperboardIcon className="w-[42px] h-[38px] -ml-1 -mt-2.5 shrink-0 drop-shadow-[0_2px_0_rgba(28,35,54,0.25)]" />
+                  <div className="flex items-center gap-0.5 pr-0.5 shrink-0">
+                    <span className="font-display italic font-black text-[20px] leading-none tracking-tight anime-vod-title select-none">
+                      点播
+                    </span>
+                    <svg
+                      viewBox="0 0 14 14"
+                      className="w-3 h-3 shrink-0 translate-y-[1px]"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M3 2L12 7L3 12V2Z"
+                        fill="#4EA8FF"
+                        stroke="#1E273D"
+                        strokeWidth="2.2"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+
+                  {videoState.queue.length > 0 && (
+                    <span className="absolute -top-2 -right-1.5 min-w-[19px] h-[19px] px-1 rounded-full bg-[#FF4A5C] text-white text-[9.5px] font-extrabold tabular-nums border-[2px] border-white shadow-xs flex items-center justify-center">
                       {videoState.queue.length}
+                    </span>
+                  )}
+                </div>
+
+                {/* Protruding dark-slate chin with 3 signature indicator dots */}
+                <div
+                  className="mt-[4px] -mb-[10px] px-5 pt-[4px] pb-[5px] rounded-b-[11px] bg-[#242C3E] border-x-[2px] border-b-[2px] border-[#1C2334] shadow-[0_3px_0_rgba(22,30,48,0.28)] flex items-center justify-center gap-1.5"
+                  aria-hidden="true"
+                >
+                  <span className="w-[5.5px] h-[5.5px] rounded-full bg-[#FF7A2F]" />
+                  <span className="w-[5px] h-[5px] rounded-full bg-[#687896]" />
+                  <span className="w-[5px] h-[5px] rounded-full bg-[#687896]" />
+                </div>
+              </button>
+
+              {/* Tab 4: 聊天 (Chat) */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('chat')}
+                className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
+                aria-label="聊天"
+              >
+                <span
+                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
+                    activeSheet === 'chat' ? 'anime-nav-card-active' : 'anime-nav-card'
+                  }`}
+                >
+                  <ComicChatBubbleIcon className="w-[34px] h-[30px]" />
+                  {unreadChatCount > 0 ? (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF4A5C] text-white text-[9px] font-extrabold tabular-nums border-[2px] border-white flex items-center justify-center shadow-xs">
+                      {unreadChatCount > 9 ? '9+' : unreadChatCount}
                     </span>
                   ) : (
                     <span
-                      className="absolute -top-0.5 -right-0.5 w-[17px] h-[17px] rounded-full bg-gradient-to-br from-[#FFE169] to-[#FF9B38] text-white ring-2 ring-white flex items-center justify-center shadow-xs"
+                      className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF4A5C] border-[1.8px] border-white shadow-xs"
                       aria-hidden="true"
-                    >
-                      <Sparkles className="w-2.5 h-2.5 stroke-[2.6]" />
+                    />
+                  )}
+                </span>
+                <span
+                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
+                    activeSheet === 'chat' ? 'text-[#FFD83B]' : 'text-white'
+                  }`}
+                >
+                  聊天
+                </span>
+              </button>
+
+              {/* Tab 5: 商店 (Shop) */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('shop')}
+                className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
+                aria-label="商店"
+              >
+                <span
+                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
+                    activeSheet === 'shop' ? 'anime-nav-card-active' : 'anime-nav-card'
+                  }`}
+                >
+                  <ComicShopIcon className="w-[34px] h-[30px]" />
+                  {hasDailyShopReward && activeSheet !== 'shop' && (
+                    <span
+                      className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF4A5C] border-[1.8px] border-white shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+                <span
+                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
+                    activeSheet === 'shop' ? 'text-[#FFD83B]' : 'text-white'
+                  }`}
+                >
+                  商店
+                </span>
+              </button>
+            </nav>
+          )}
+
+          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'classic' && (
+            <nav
+              aria-label="主功能导航"
+              className={
+                isWideDesktop
+                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(450px,calc(100%-240px))] min-w-[320px] z-30 classic-bottom-dock rounded-[26px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1'
+                  : 'absolute bottom-2 inset-x-2.5 z-30 classic-bottom-dock rounded-[26px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1'
+              }
+            >
+              {/* Classic Tab 1: 空间 */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('scene')}
+                className={`h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeSheet === 'scene'
+                    ? 'bg-[#EAF2FF] text-[#2F6BFF]'
+                    : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
+                }`}
+                aria-label="空间"
+              >
+                <MapIcon className="w-[19px] h-[19px] stroke-[2.1]" />
+                <span className="text-[10px] font-bold leading-none">空间</span>
+              </button>
+
+              {/* Classic Tab 2: 商店 */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('shop')}
+                className={`relative h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeSheet === 'shop'
+                    ? 'bg-[#EAF2FF] text-[#2F6BFF]'
+                    : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
+                }`}
+                aria-label="商店"
+              >
+                <ShoppingBag className="w-[19px] h-[19px] stroke-[2.1]" />
+                <span className="text-[10px] font-bold leading-none">商店</span>
+                {hasDailyShopReward && activeSheet !== 'shop' && (
+                  <span
+                    className="absolute top-1.5 right-3.5 w-2.5 h-2.5 rounded-full bg-[#FF7A42] border-[1.5px] border-white"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+
+              {/* Classic Tab 3: Elevated Circular Blue-Purple Gradient 点播 Orb */}
+              <button
+                type="button"
+                onClick={() => openOrToggleSheet('queue')}
+                className="group relative flex flex-col items-center justify-end cursor-pointer focus:outline-none"
+                aria-label="点播与 AI 点播"
+              >
+                <span
+                  className={`relative -mt-7 w-[54px] h-[54px] rounded-full flex items-center justify-center text-white ${
+                    activeSheet === 'queue'
+                      ? 'classic-vod-orb classic-vod-orb-active'
+                      : 'classic-vod-orb'
+                  }`}
+                >
+                  <ListVideo className="w-6 h-6 stroke-[2.3]" />
+                  {videoState.queue.length > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF9A3C] text-white text-[9.5px] font-extrabold tabular-nums border-[2px] border-white flex items-center justify-center shadow-xs">
+                      {videoState.queue.length}
                     </span>
                   )}
                 </span>
                 <span
-                  className={`text-[10px] font-extrabold leading-none transition-colors ${
-                    activeSheet === 'queue'
-                      ? 'text-[#247BE5]'
-                      : 'text-[#3159C9] group-hover:text-[#1D48BA]'
+                  className={`mt-0.5 text-[10px] font-extrabold leading-none ${
+                    activeSheet === 'queue' ? 'text-[#2F6BFF]' : 'text-[#3D67CC]'
                   }`}
                 >
                   点播
                 </span>
               </button>
 
-              {/* Tab 4: Chat */}
+              {/* Classic Tab 4: 聊天 */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('chat')}
-                className={`relative h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
+                className={`relative h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                   activeSheet === 'chat'
-                    ? 'hud-nav-pill-active'
-                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
+                    ? 'bg-[#EAF2FF] text-[#2F6BFF]'
+                    : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
                 }`}
+                aria-label="聊天"
               >
-                <div className="relative">
-                  <MessageCircle className="w-[19px] h-[19px] stroke-[2.2]" />
-                  {unreadChatCount > 0 && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#F97A42] text-white text-[9px] font-extrabold tabular-nums flex items-center justify-center shadow-xs">
-                      {unreadChatCount > 9 ? '9+' : unreadChatCount}
-                    </span>
-                  )}
-                </div>
+                <MessageCircle className="w-[19px] h-[19px] stroke-[2.1]" />
                 <span className="text-[10px] font-bold leading-none">聊天</span>
+                {unreadChatCount > 0 && (
+                  <span className="absolute top-0.5 right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-[#F47249] text-white text-[9px] font-extrabold tabular-nums border-[1.5px] border-white flex items-center justify-center">
+                    {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                  </span>
+                )}
               </button>
 
-              {/* Tab 5: Wardrobe / Avatar */}
+              {/* Classic Tab 5: 换装 */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('avatar')}
-                className={`h-11 rounded-[16px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-all duration-150 ${
+                className={`relative h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                   activeSheet === 'avatar'
-                    ? 'hud-nav-pill-active'
-                    : 'text-[#5A75B2] hover:text-[#2E5BC6]'
+                    ? 'bg-[#EAF2FF] text-[#2F6BFF]'
+                    : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
                 }`}
+                aria-label="换装"
               >
-                <div className="relative">
-                  <UserCog className="w-[19px] h-[19px] stroke-[2.2]" />
-                  <span
-                    className="absolute -bottom-0.5 -right-1 w-2 h-2 rounded-full ring-1 ring-white"
-                    style={{ backgroundColor: avatar.hairColor }}
-                  />
-                </div>
+                <UserCog className="w-[19px] h-[19px] stroke-[2.1]" />
                 <span className="text-[10px] font-bold leading-none">换装</span>
+                <span
+                  className="absolute bottom-4 right-3.5 w-2.5 h-2.5 rounded-full bg-[#FFD83B] border-[1.5px] border-white"
+                  aria-hidden="true"
+                />
               </button>
             </nav>
           )}
@@ -2612,6 +3011,8 @@ export default function App() {
           {/* Settings Bottom Sheet */}
           {hasEnteredRoom && activeSheet === 'settings' && (
             <MobileSettingsSheet
+              uiTheme={uiTheme}
+              onChangeUiTheme={handleSelectUiTheme}
               sfxEnabled={sfxEnabledState}
               onToggleSfx={(next) => {
                 setSfxEnabled(next);

@@ -19,7 +19,7 @@ const PORTRAIT_BOUNDS = {
 test('getDefaultDockPosition anchors cleanly on the mid-right safe area', () => {
   const pos = getDefaultDockPosition(PORTRAIT_BOUNDS);
   assert.equal(pos.x, 330);
-  assert.ok(pos.y >= 340 && pos.y <= 400);
+  assert.ok(pos.y >= 360 && pos.y <= 430);
   assert.equal(isDockOnLeftSide(pos, PORTRAIT_BOUNDS.dockWidth, PORTRAIT_BOUNDS.stageWidth), false);
 });
 
@@ -57,7 +57,7 @@ test('getDefaultChatBoxPosition rests cleanly in bottom-left above joystick for 
     showJoystick: true,
   });
   assert.equal(portrait.x, 12);
-  assert.equal(portrait.y, 772 - 142 - 168);
+  assert.equal(portrait.y, 772 - 142 - 178);
 
   const wide = getDefaultChatBoxPosition({
     stageWidth: 1140,

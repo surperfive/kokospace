@@ -10,12 +10,17 @@ import {
   RotateCcw,
   Maximize2,
   Smartphone,
+  Palette,
+  Check,
 } from 'lucide-react';
 import { MobileBottomSheet } from './MobileBottomSheet';
 import { CandyToggle } from './CandyToggle';
 import { playTapSfx } from '../lib/mobileGameSfx';
+import { UI_THEMES, type UiTheme } from '../lib/uiTheme';
 
 interface MobileSettingsSheetProps {
+  uiTheme: UiTheme;
+  onChangeUiTheme: (next: UiTheme) => void;
   sfxEnabled: boolean;
   onToggleSfx: (next: boolean) => void;
   showJoystick: boolean;
@@ -35,6 +40,8 @@ interface MobileSettingsSheetProps {
 }
 
 export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
+  uiTheme,
+  onChangeUiTheme,
   sfxEnabled,
   onToggleSfx,
   showJoystick,
@@ -55,12 +62,97 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
   return (
     <MobileBottomSheet
       title="游戏设置"
-      subtitle="手感、音效与视角控制"
+      subtitle="界面风格、手感、音效与视角控制"
       icon={<SlidersHorizontal className="w-4.5 h-4.5 text-white" />}
-      height="compact"
+      height="standard"
       onClose={onClose}
     >
       <div className="p-4 space-y-3">
+        {/* Dual UI Theme Switcher (波普漫绘 / 清新云糖) */}
+        <div className="rounded-3xl candy-surface p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-2xl bg-white border border-[#DCE7FF] text-[#2866DE] flex items-center justify-center shrink-0">
+                <Palette className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-[#1E4CB6]">界面外观风格</div>
+                <div className="text-[11px] text-[#6481BE]">支持两套完整 UI 随时一键切换</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {UI_THEMES.map((theme) => {
+              const selected = uiTheme === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  onClick={() => {
+                    playTapSfx();
+                    onChangeUiTheme(theme.id);
+                  }}
+                  aria-pressed={selected}
+                  className={`relative rounded-2xl p-2.5 text-left cursor-pointer transition-all ${
+                    selected ? 'candy-card-active' : 'candy-card'
+                  }`}
+                >
+                  {/* Mini HUD preview bar */}
+                  <div
+                    className={`h-8 rounded-xl mb-2 px-2 flex items-center justify-between ${
+                      theme.id === 'anime'
+                        ? 'bg-[#242C3E] border-[1.8px] border-[#1A2132]'
+                        : 'bg-white/95 border border-[#D4E3FF] shadow-inner'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1">
+                      {theme.swatches.map((hex) => (
+                        <span
+                          key={hex}
+                          className="w-3 h-3 rounded-full border border-white/90 shrink-0"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </div>
+                    <span
+                      className={`h-4 px-1.5 rounded-md text-[8.5px] font-black flex items-center ${
+                        theme.id === 'anime'
+                          ? 'bg-[#FFD426] text-[#232B42] -skew-x-6'
+                          : 'bg-gradient-to-r from-[#2D8BFF] to-[#7C5CFF] text-white rounded-full'
+                      }`}
+                    >
+                      点播
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`text-xs font-extrabold leading-tight ${
+                        selected ? 'text-white' : 'text-[#1E4CB6]'
+                      }`}
+                    >
+                      {theme.name}
+                    </span>
+                    {selected && (
+                      <span className="w-4 h-4 rounded-full bg-white text-[#2563EB] flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3 stroke-[3]" />
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className={`text-[10px] leading-snug mt-0.5 line-clamp-2 ${
+                      selected ? 'text-white/90' : 'text-[#6481BE]'
+                    }`}
+                  >
+                    {theme.tagline}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Audio & HUD Toggles using Cloud-Candy CandyToggle */}
         <div className="rounded-3xl candy-surface p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-3">

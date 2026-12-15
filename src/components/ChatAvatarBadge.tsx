@@ -166,3 +166,69 @@ export const ChatAvatarBadge: React.FC<ChatAvatarBadgeProps> = ({
 
   return content;
 };
+
+/** Square-rounded comic avatar frame with yellow corner pennant for the top-left HUD profile card */
+export const AnimeProfileAvatar: React.FC<{
+  avatar: AvatarConfig;
+  name: string;
+}> = ({ avatar, name }) => {
+  const avatarKey = getAvatarPortraitCacheKey(avatar);
+  const [portraitUrl, setPortraitUrl] = useState<string | null>(() =>
+    renderAvatarPortraitDataUrl(avatar)
+  );
+
+  useEffect(() => {
+    const immediate = renderAvatarPortraitDataUrl(avatar);
+    if (immediate) {
+      setPortraitUrl(immediate);
+      return;
+    }
+    let cancelled = false;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      if (cancelled) return;
+      attempts += 1;
+      const rendered = renderAvatarPortraitDataUrl(avatar);
+      if (rendered) {
+        setPortraitUrl(rendered);
+        window.clearInterval(timer);
+      } else if (attempts >= 16) {
+        window.clearInterval(timer);
+      }
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [avatarKey]);
+
+  return (
+    <div className="relative w-[44px] h-[44px] rounded-[9px] border-[2px] border-[#232B42] bg-gradient-to-b from-[#DCEEFF] via-[#EAF4FF] to-[#CBE4FF] shrink-0 overflow-hidden shadow-[inset_0_1px_0_#FFFFFF]">
+      {portraitUrl ? (
+        <img
+          src={portraitUrl}
+          alt={name || '玩家头像'}
+          draggable={false}
+          className="w-full h-full object-contain scale-[1.22] translate-y-[6%] pointer-events-none select-none"
+        />
+      ) : (
+        <span
+          className="w-full h-full flex items-center justify-center font-display font-black text-white text-sm"
+          style={{ backgroundColor: avatar.hairColor }}
+        >
+          {name.slice(0, 1)}
+        </span>
+      )}
+      {/* Signature comic yellow corner pennant accent at bottom-left */}
+      <svg
+        viewBox="0 0 18 18"
+        className="pointer-events-none absolute bottom-0 left-0 w-3.5 h-3.5"
+        aria-hidden="true"
+      >
+        <path d="M0 18V5L13 18H0Z" fill="#FFD426" stroke="#232B42" strokeWidth="1.6" />
+      </svg>
+    </div>
+  );
+};
+

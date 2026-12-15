@@ -23,7 +23,7 @@ export const DOCK_STORAGE_KEY = 'koko_tool_dock_pos_v1';
 export function getDefaultDockPosition(bounds: DockBoundsInput): DockPosition {
   const padX = bounds.padX ?? 10;
   const x = Math.max(padX, bounds.stageWidth - bounds.dockWidth - padX);
-  const y = Math.round(bounds.stageHeight * 0.44);
+  const y = Math.round(bounds.stageHeight * 0.48);
   return clampDockPosition({ x, y }, bounds);
 }
 
@@ -130,8 +130,8 @@ export function getDefaultChatBoxPosition(bounds: ChatBoxBoundsInput): DockPosit
       ? 120
       : 16
     : bounds.showJoystick
-      ? 168
-      : 78;
+      ? 178
+      : 86;
   const rawY = bounds.stageHeight - bounds.boxHeight - bottomOffset;
   return clampChatBoxPosition({ x: padX, y: rawY }, bounds);
 }

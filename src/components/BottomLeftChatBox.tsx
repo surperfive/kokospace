@@ -30,8 +30,10 @@ import {
 import { playTapSfx } from '../lib/mobileGameSfx';
 import { ChatAvatarBadge } from './ChatAvatarBadge';
 import { SlidingTabTrack } from './SlidingTabTrack';
+import type { UiTheme } from '../lib/uiTheme';
 
 interface BottomLeftChatBoxProps {
+  uiTheme?: UiTheme;
   messages: ChatMessage[];
   players: PlayerState[];
   localPlayerId: string;
@@ -77,6 +79,7 @@ const MINI_PEER_BUBBLE_CLASS: Record<ChatChannel, string> = {
 };
 
 export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
+  uiTheme = 'anime',
   messages,
   players,
   localPlayerId,
@@ -310,8 +313,8 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
       ? 'left-5 bottom-[120px]'
       : 'left-5 bottom-4'
     : showJoystick
-      ? 'left-3 bottom-[168px]'
-      : 'left-3 bottom-[78px]';
+      ? 'left-3 bottom-[178px]'
+      : 'left-3 bottom-[86px]';
 
   const positionStyle: React.CSSProperties | undefined = pos
     ? { left: `${pos.x}px`, top: `${pos.y}px` }
@@ -398,13 +401,17 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
       <div
         data-testid="chat-box-drag-handle"
         title="按住顶部可拖动聊天框"
-        className={`px-1.5 pt-1.5 pb-1 flex items-center justify-between gap-1 border-b border-[#CFE0FF]/70 touch-none select-none ${
-          isDragging ? 'cursor-grabbing' : 'cursor-grab'
-        }`}
+        className={`px-2 pt-1.5 pb-1 flex items-center justify-between gap-1 touch-none select-none ${
+          uiTheme === 'classic'
+            ? 'border-b border-[#DCE7FF]/80 bg-white/55'
+            : 'border-b-[1.5px] border-[#D3E3FA] bg-[#EFF6FF]/90'
+        } ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
       >
-        <div className="flex items-center gap-0.5 min-w-0">
+        <div className="flex items-center gap-1 min-w-0">
           <GripVertical
-            className="w-3.5 h-3.5 text-[#7A95CC] shrink-0"
+            className={`w-3.5 h-3.5 shrink-0 ${
+              uiTheme === 'classic' ? 'text-[#7A95CC]' : 'text-[#5D739C]'
+            }`}
             aria-hidden="true"
           />
           <SlidingTabTrack
@@ -412,7 +419,11 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
             activeId={activeChannel}
             onChange={onChangeChannel}
             padPx={2}
-            trackClassName="rounded-full bg-[#E6EFFF]/85 min-w-[116px]"
+            trackClassName={
+              uiTheme === 'classic'
+                ? 'rounded-full bg-[#E8F0FF]/90 border border-[#D4E2FF] min-w-[120px]'
+                : 'rounded-full bg-[#DCEAFF] border border-[#B9D3FA] min-w-[120px]'
+            }
             buttonBaseClassName="h-[22px] px-2 text-[10px] font-extrabold"
             items={CHAT_CHANNELS.map((ch) => {
               const isActive = ch.id === activeChannel;
@@ -420,13 +431,16 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
               return {
                 id: ch.id,
                 activeIndicatorClass: TAB_ACTIVE_CLASS[ch.id],
-                inactiveTextClass: 'text-[#4E6CB1] hover:text-[#234EA8]',
+                inactiveTextClass:
+                  uiTheme === 'classic'
+                    ? 'text-[#4F6FB8] hover:text-[#23489F]'
+                    : 'text-[#3B4B6B] hover:text-[#1E263B]',
                 content: (
                   <>
                     <span>{ch.shortLabel}</span>
                     {unread > 0 && !isActive && (
                       <span
-                        className="w-1.5 h-1.5 rounded-full bg-[#F97A42] shrink-0"
+                        className="w-1.5 h-1.5 rounded-full bg-[#FF4A5C] shrink-0"
                         aria-label={`${ch.fullLabel}有${unread}条未读`}
                       />
                     )}
@@ -444,11 +458,13 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
               playTapSfx();
               onOpenFullChat();
             }}
-            className="w-6 h-6 rounded-full text-[#4E6CB1] hover:bg-white/80 hover:text-[#2451BA] flex items-center justify-center cursor-pointer transition-colors"
+            className={`w-6 h-6 rounded-full hover:bg-white flex items-center justify-center cursor-pointer transition-colors ${
+              uiTheme === 'classic' ? 'text-[#466BC4]' : 'text-[#232B42]'
+            }`}
             title="打开完整聊天室"
             aria-label="打开完整聊天室"
           >
-            <Maximize2 className="w-3 h-3 stroke-[2.3]" />
+            <Maximize2 className="w-3 h-3 stroke-[2.5]" />
           </button>
           <button
             type="button"
@@ -456,11 +472,13 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
               playTapSfx();
               setCollapsed(true);
             }}
-            className="w-6 h-6 rounded-full text-[#4E6CB1] hover:bg-white/80 hover:text-[#2451BA] flex items-center justify-center cursor-pointer transition-colors"
+            className={`w-6 h-6 rounded-full hover:bg-white flex items-center justify-center cursor-pointer transition-colors ${
+              uiTheme === 'classic' ? 'text-[#466BC4]' : 'text-[#232B42]'
+            }`}
             title="收起聊天框"
             aria-label="收起聊天框"
           >
-            <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
+            <ChevronDown className="w-3.5 h-3.5 stroke-[2.6]" />
           </button>
         </div>
       </div>
@@ -598,7 +616,11 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
       {/* Inline Quick Input Bar */}
       <form
         onSubmit={handleSubmit}
-        className="px-2 pb-1.5 pt-1 border-t border-[#CFE0FF]/65 flex items-center gap-1.5 bg-white/45"
+        className={`px-2 pb-1.5 pt-1 flex items-center gap-1.5 ${
+          uiTheme === 'classic'
+            ? 'border-t border-[#DCE7FF]/80 bg-white/55'
+            : 'border-t-[1.5px] border-[#D3E3FA] bg-[#F4F9FF]/90'
+        }`}
       >
         <input
           type="text"
@@ -611,15 +633,23 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
               : channelMeta.placeholder
           }
           aria-label={`在${channelMeta.fullLabel}输入消息`}
-          className="flex-1 min-w-0 h-7 px-2.5 rounded-full bg-white/90 border border-[#CFE0FF] text-[11px] font-medium text-[#1D3878] placeholder:text-[#869ED0] focus:outline-none focus:border-[#5387FF]"
+          className={`flex-1 min-w-0 h-7 px-2.5 rounded-full bg-white text-[11px] font-semibold focus:outline-none focus:ring-2 ${
+            uiTheme === 'classic'
+              ? 'border border-[#CFE0FF] text-[#1D3C8A] placeholder:text-[#869ED0] focus:border-[#4B7BFF] focus:ring-[#4B7BFF]/20'
+              : 'border-[1.5px] border-[#232B42]/75 text-[#1E263B] placeholder:text-[#7F93B8] focus:border-[#2C78F6] focus:ring-[#3B82F6]/25'
+          }`}
         />
         <button
           type="submit"
           disabled={!draft.trim()}
           className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
-            draft.trim()
-              ? `${TAB_ACTIVE_CLASS[activeChannel]} cursor-pointer hover:brightness-105 active:scale-95`
-              : 'bg-[#DCE7FC] text-[#8FA8DC] cursor-not-allowed'
+            uiTheme === 'classic'
+              ? draft.trim()
+                ? `${TAB_ACTIVE_CLASS[activeChannel]} cursor-pointer hover:brightness-105 active:scale-95`
+                : 'bg-[#E5EEFF] text-[#8DA6D9] cursor-not-allowed'
+              : draft.trim()
+                ? `${TAB_ACTIVE_CLASS[activeChannel]} border-[1.5px] border-[#232B42] cursor-pointer hover:brightness-105 active:scale-95`
+                : 'bg-[#DCE8FC] border-[1.5px] border-[#B6CCF5] text-[#6B82B0] cursor-not-allowed'
           }`}
           title={`发送到${channelMeta.fullLabel}`}
           aria-label={`发送到${channelMeta.fullLabel}`}

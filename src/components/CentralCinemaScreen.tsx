@@ -22,6 +22,20 @@ import {
 } from 'lucide-react';
 import { MapThemeDefinition, StageWidgetPlugin, VideoState } from '../types/metaverse';
 import { computeEmbeddedBarLayout } from '../lib/cinemaOverlayLayout';
+import {
+  canSourceUseSystemVideoPip,
+  enterVideoElementPip,
+  exitVideoElementPip,
+  isVideoElementInPip,
+  type SystemPipResult,
+  type WebKitPipVideoElement,
+} from '../lib/mobilePip';
+
+export interface CinemaPipControl {
+  toggleSystemPip: () => Promise<SystemPipResult>;
+  exitSystemPip: () => Promise<void>;
+  isSystemPipActive: () => boolean;
+}
 
 interface CentralCinemaScreenProps {
   videoState: VideoState;
@@ -85,6 +99,13 @@ interface CentralCinemaScreenProps {
   hasNext?: boolean;
   onSkipNext?: () => void;
   activeWidgets: StageWidgetPlugin[];
+  uiTheme?: 'anime' | 'classic';
+  /** 主屏暴露给外层的系统画中画控制句柄（手机跨应用小窗） */
+  systemPipControlRef?: React.MutableRefObject<CinemaPipControl | null>;
+  /** 系统画中画进入/退出状态回调 */
+  onSystemPipChange?: (active: boolean) => void;
+  /** 页面内小窗顶栏是否显示“弹出跨应用小窗”按钮（含 Document PiP 或系统视频 PiP） */
+  canUseSystemPip?: boolean;
 }
 
 export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
@@ -124,11 +145,23 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   hasNext = false,
   onSkipNext,
   activeWidgets,
+  uiTheme = 'anime',
+  systemPipControlRef,
+  onSystemPipChange,
+  canUseSystemPip = false,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const builtinCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasPipVideoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasStreamRef = useRef<MediaStream | null>(null);
   const hlsRef = useRef<Hls | null>(null);
+  const [isSystemPipActive, setIsSystemPipActive] = useState(false);
+  const systemPipActiveRef = useRef(false);
+  const miniChatRef = useRef(miniChat);
+  miniChatRef.current = miniChat;
+  const onSystemPipChangeRef = useRef(onSystemPipChange);
+  onSystemPipChangeRef.current = onSystemPipChange;
 
   /**
    * 触屏设备（手机/平板）：浏览器的"带声音自动播放"基本全拦，连 muted 属性都要在元素
@@ -213,6 +246,223 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   onMediaEndedRef.current = onMediaEnded;
   const onVideoControlRef = useRef(onVideoControl);
   onVideoControlRef.current = onVideoControl;
+  const onSkipNextRef = useRef(onSkipNext);
+  onSkipNextRef.current = onSkipNext;
+
+  const updateSystemPipState = useCallback((active: boolean) => {
+    if (systemPipActiveRef.current === active) return;
+    systemPipActiveRef.current = active;
+    setIsSystemPipActive(active);
+    onSystemPipChangeRef.current?.(active);
+  }, []);
+
+  /** 确保内置动画画布已绑定到隐藏 <video> 流（兼容 iOS Safari 同步触发系统画中画） */
+  const primeBuiltinCanvasPipVideo = useCallback((): HTMLVideoElement | null => {
+    if (isMini) return null;
+    const canvas = builtinCanvasRef.current;
+    const pipVideo = canvasPipVideoRef.current;
+    if (!canvas || !pipVideo) return null;
+
+    const captureFn = (
+      canvas as HTMLCanvasElement & { captureStream?: (frameRate?: number) => MediaStream }
+    ).captureStream;
+    if (typeof captureFn !== 'function') return null;
+
+    const existing = canvasStreamRef.current;
+    const hasLiveTrack = Boolean(
+      existing && existing.getVideoTracks().some((t) => t.readyState === 'live')
+    );
+
+    if (!hasLiveTrack) {
+      if (existing) {
+        existing.getTracks().forEach((t) => t.stop());
+      }
+      try {
+        const stream = captureFn.call(canvas, 24);
+        canvasStreamRef.current = stream;
+        pipVideo.srcObject = stream;
+      } catch {
+        return null;
+      }
+    } else if (pipVideo.srcObject !== existing) {
+      pipVideo.srcObject = existing;
+    }
+
+    pipVideo.muted = true;
+    pipVideo.playsInline = true;
+    if (pipVideo.paused) {
+      pipVideo.play().catch(() => {});
+    }
+    return pipVideo;
+  }, [isMini]);
+
+  // 内置影片下提前预热隐藏画布视频流，保证 iOS Safari 点「小窗」时可同步进入画中画
+  useEffect(() => {
+    if (isMini || item.sourceType !== 'builtin') {
+      if (canvasStreamRef.current) {
+        canvasStreamRef.current.getTracks().forEach((t) => t.stop());
+        canvasStreamRef.current = null;
+      }
+      if (canvasPipVideoRef.current) {
+        canvasPipVideoRef.current.srcObject = null;
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      primeBuiltinCanvasPipVideo();
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isMini, item.sourceType, item.id, primeBuiltinCanvasPipVideo]);
+
+  // 组件卸载时释放画布捕获流
+  useEffect(() => {
+    return () => {
+      if (canvasStreamRef.current) {
+        canvasStreamRef.current.getTracks().forEach((t) => t.stop());
+        canvasStreamRef.current = null;
+      }
+    };
+  }, []);
+
+  // 监听原生 Video PiP（Android Chrome / Desktop）与 iOS Safari WebKit PresentationMode 事件
+  useEffect(() => {
+    if (isMini) return;
+    const targets: HTMLVideoElement[] = [];
+    if (videoRef.current) targets.push(videoRef.current);
+    if (canvasPipVideoRef.current) targets.push(canvasPipVideoRef.current);
+    if (targets.length === 0) return;
+
+    const onEnter = () => updateSystemPipState(true);
+    const onLeave = () => {
+      const stillInPip =
+        isVideoElementInPip(videoRef.current) || isVideoElementInPip(canvasPipVideoRef.current);
+      updateSystemPipState(stillInPip);
+    };
+    const onWebKitChange = (ev: Event) => {
+      const el = ev.currentTarget as WebKitPipVideoElement | null;
+      const inPip = el?.webkitPresentationMode === 'picture-in-picture';
+      if (inPip) updateSystemPipState(true);
+      else onLeave();
+    };
+
+    for (const el of targets) {
+      el.addEventListener('enterpictureinpicture', onEnter);
+      el.addEventListener('leavepictureinpicture', onLeave);
+      el.addEventListener('webkitpresentationmodechanged', onWebKitChange);
+    }
+    return () => {
+      for (const el of targets) {
+        el.removeEventListener('enterpictureinpicture', onEnter);
+        el.removeEventListener('leavepictureinpicture', onLeave);
+        el.removeEventListener('webkitpresentationmodechanged', onWebKitChange);
+      }
+    };
+  }, [isMini, item.id, item.sourceType, retryNonce, updateSystemPipState]);
+
+  // 手机锁屏/跨应用画中画媒体控制（Media Session API）
+  useEffect(() => {
+    if (isMini || typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const ms = navigator.mediaSession;
+    try {
+      if (typeof MediaMetadata !== 'undefined') {
+        ms.metadata = new MediaMetadata({
+          title: item.title || '共享影院',
+          artist: '2D 社交观影空间',
+          album: item.sourceType === 'builtin' ? '内置放映厅' : '房间同步点播',
+        });
+      }
+      ms.playbackState = videoState.isPlaying ? 'playing' : 'paused';
+    } catch {
+      /* ignore */
+    }
+
+    const safeSetHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        /* unsupported action on this mobile browser */
+      }
+    };
+
+    safeSetHandler('play', canControlProgress ? () => onVideoControlRef.current('play') : null);
+    safeSetHandler('pause', canControlProgress ? () => onVideoControlRef.current('pause') : null);
+    safeSetHandler('nexttrack', canSkip && hasNext ? () => onSkipNextRef.current?.() : null);
+    safeSetHandler(
+      'seekbackward',
+      canControlProgress
+        ? () => {
+            const cur = videoRef.current?.currentTime ?? 0;
+            onVideoControlRef.current('seek', Math.max(0, cur - 10));
+          }
+        : null
+    );
+    safeSetHandler(
+      'seekforward',
+      canControlProgress
+        ? () => {
+            const cur = videoRef.current?.currentTime ?? 0;
+            onVideoControlRef.current('seek', cur + 10);
+          }
+        : null
+    );
+
+    return () => {
+      safeSetHandler('play', null);
+      safeSetHandler('pause', null);
+      safeSetHandler('nexttrack', null);
+      safeSetHandler('seekbackward', null);
+      safeSetHandler('seekforward', null);
+    };
+  }, [isMini, item.title, item.sourceType, videoState.isPlaying, canControlProgress, canSkip, hasNext]);
+
+  // 向外暴露跨应用系统画中画控制句柄
+  useEffect(() => {
+    if (isMini || !systemPipControlRef) return;
+    systemPipControlRef.current = {
+      toggleSystemPip: async (): Promise<SystemPipResult> => {
+        if (systemPipActiveRef.current) {
+          await exitVideoElementPip(videoRef.current);
+          await exitVideoElementPip(canvasPipVideoRef.current);
+          updateSystemPipState(false);
+          return { ok: true, active: false };
+        }
+
+        if (!canSourceUseSystemVideoPip(item.sourceType)) {
+          return { ok: false, active: false, reason: 'iframe-source' };
+        }
+
+        const targetVideo =
+          item.sourceType === 'builtin' ? primeBuiltinCanvasPipVideo() : videoRef.current;
+
+        if (!targetVideo) {
+          return { ok: false, active: false, reason: 'not-ready' };
+        }
+
+        const res = await enterVideoElementPip(targetVideo);
+        if (res.ok && res.active) {
+          updateSystemPipState(true);
+        }
+        return res;
+      },
+      exitSystemPip: async () => {
+        await exitVideoElementPip(videoRef.current);
+        await exitVideoElementPip(canvasPipVideoRef.current);
+        updateSystemPipState(false);
+      },
+      isSystemPipActive: () => systemPipActiveRef.current,
+    };
+    return () => {
+      if (systemPipControlRef) systemPipControlRef.current = null;
+    };
+  }, [
+    isMini,
+    systemPipControlRef,
+    item.sourceType,
+    primeBuiltinCanvasPipVideo,
+    updateSystemPipState,
+  ]);
   /** 内置短片是循环动画，用"时间回绕"或到达时长判断跑完一轮 */
   const prevBuiltinTimeRef = useRef<number | null>(null);
   const builtinItemRef = useRef<string>('');
@@ -849,6 +1099,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
           drawBuiltinVectorFilm(ctx, canvas.width, canvas.height, serverTime, item.builtinMode || 'cosmos');
+          if (!isMini && systemPipActiveRef.current && miniChatRef.current.length > 0) {
+            drawPipChatCaptionOverlay(ctx, canvas.width, canvas.height, miniChatRef.current);
+          }
         }
       }
 
@@ -939,6 +1192,37 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     autoSkipOutroSec,
     hasNext,
     sendYouTubeCmd,
+    isMini,
+  ]);
+
+  // 切到手机桌面或其他 App 时浏览器会暂停 rAF：内置影片在系统画中画期间用定时器兜底续帧，防止悬浮画面卡住
+  useEffect(() => {
+    if (isMini || !isSystemPipActive || item.sourceType !== 'builtin') return;
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && !document.hidden) return;
+      const canvas = builtinCanvasRef.current;
+      const ctx = canvas?.getContext('2d');
+      if (!canvas || !ctx) return;
+      const nowServer = Date.now() + serverTimeOffsetMs;
+      const elapsed = videoState.isPlaying
+        ? Math.max(0, (nowServer - videoState.updatedAtMs) / 1000)
+        : 0;
+      const t = videoState.currentTime + elapsed;
+      drawBuiltinVectorFilm(ctx, canvas.width, canvas.height, t, item.builtinMode || 'cosmos');
+      if (miniChatRef.current.length > 0) {
+        drawPipChatCaptionOverlay(ctx, canvas.width, canvas.height, miniChatRef.current);
+      }
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [
+    isMini,
+    isSystemPipActive,
+    item.sourceType,
+    item.builtinMode,
+    serverTimeOffsetMs,
+    videoState.isPlaying,
+    videoState.updatedAtMs,
+    videoState.currentTime,
   ]);
 
   const formatSec = (sec: number) => {
@@ -1022,6 +1306,9 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
     miniDragRef.current = null;
   };
 
+  /** 嵌入房间背景镂空拱窗模式：画面铺满窗口，拱门/吊灯/音箱前景图盖在边缘之上，控制条内缩在无遮挡区域 */
+  const isEmbedded = Boolean(frameOverlay) && !isTheaterFocused && !isMini && !pipMode;
+
   const containerStyle: React.CSSProperties = pipMode
     ? { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', zIndex: 1 }
     : isMini
@@ -1043,6 +1330,14 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         width: `${Math.round(focusWidth)}px`,
         height: `${Math.round(focusHeight)}px`,
         zIndex: 45,
+      }
+    : isEmbedded
+    ? {
+        position: 'absolute',
+        left: `${screenLeft}px`,
+        top: `${screenTop}px`,
+        width: `${screenW}px`,
+        height: `${screenH}px`,
       }
     : {
         position: 'absolute',
@@ -1143,8 +1438,6 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
   /** 大屏把 B 站画面让给小窗（小窗那边的 iframe 才是唯一解，避免双重出声） */
   const deferBiliIframe = !isMini && deferMedia && item.sourceType === 'bilibili';
 
-  /** 嵌入房间背景镂空拱窗模式：画面铺满窗口，拱门/吊灯/音箱前景图盖在边缘之上，控制条内缩在无遮挡区域 */
-  const isEmbedded = Boolean(frameOverlay) && !isTheaterFocused && !isMini && !pipMode;
   /** 按实际渲染宽度（而非浏览器窗口宽度）决定顶栏是否精简，避免桌面端居中竖屏画幅里标题被挤扁 */
   const renderedWidth = isTheaterFocused ? focusWidth : isMini ? miniWidth : screenW;
   const isCompactHeader = isMini || renderedWidth < 520;
@@ -1179,17 +1472,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         ref={miniBoxRef}
         style={{
           ...containerStyle,
-          backgroundColor: isEmbedded ? '#0F172A' : frameColor,
+          backgroundColor: isEmbedded ? undefined : frameColor,
         }}
         className={`group ${
-          isEmbedded ? 'overflow-visible' : 'overflow-hidden'
+          isEmbedded ? 'overflow-visible pointer-events-none' : 'overflow-hidden'
         } flex flex-col select-none ${
           pipMode || isEmbedded
             ? 'rounded-none border-0 shadow-none'
             : isMini
-            ? 'rounded-2xl border-[2.5px] border-white/90 shadow-[0_12px_30px_rgba(20,40,98,0.36)]'
-            : 'rounded-2xl border-2 border-white/20 shadow-2xl transition-[box-shadow] duration-200'
-        } ${isTheaterFocused ? 'ring-4 ring-white/30' : ''}`}
+            ? 'rounded-2xl border-[2.5px] border-white/90 shadow-[0_14px_34px_rgba(15,23,42,0.45)]'
+            : 'rounded-2xl border-[3px] border-white/85 shadow-2xl transition-[box-shadow] duration-200'
+        } ${isTheaterFocused ? 'ring-4 ring-white/25' : ''}`}
       >
         {/* Top Screen Header Strip（嵌入模式上移至屏幕上方拱框处，且水平/顶部自动夹紧在安全可视区内） */}
         <div
@@ -1213,20 +1506,17 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
           }
           className={
             isEmbedded
-              ? `absolute z-30 flex items-center justify-between gap-2 rounded-full cinema-player-glass text-white text-[11px] transition-colors ${
-                  isCompactHeader ? 'px-2.5 py-0.5' : 'px-3 py-1.5'
+              ? `absolute z-[22] pointer-events-auto flex items-center justify-between gap-2 rounded-full cinema-player-glass text-white text-[11px] transition-colors ${
+                  isCompactHeader ? 'px-2.5 py-1' : 'px-3 py-1.5'
                 }`
-              : `flex items-center justify-between gap-2 bg-[#101A36]/94 text-white text-xs shrink-0 border-b border-white/12 ${
+              : `flex items-center justify-between gap-2 bg-[#162242]/92 text-white text-xs shrink-0 border-b border-white/15 ${
                   isMini ? 'px-2.5 py-1.5' : 'px-3.5 py-2'
                 }`
           }
         >
           <div className="flex items-center gap-1.5 min-w-0">
-            <Radio
-              className={`w-3.5 h-3.5 shrink-0 ${videoState.isPlaying ? 'animate-pulse' : 'opacity-70'}`}
-              style={{ color: accentColor }}
-            />
-            <span className="font-semibold tracking-tight truncate text-white/95" title={item.title}>
+            <Radio className="w-3.5 h-3.5 text-[#FB923C] shrink-0" />
+            <span className="font-semibold tracking-tight truncate text-white" title={item.title}>
               {item.title}
             </span>
             {isLiveStream && (
@@ -1280,13 +1570,13 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             )}
             {isMini ? (
               <>
-                {!pipMode && pipSupported && (
+                {!pipMode && (pipSupported || canUseSystemPip) && (
                   <button
                     type="button"
                     onClick={() => onTogglePip?.()}
                     className="w-6 h-6 rounded-full text-white/80 hover:text-white hover:bg-white/14 inline-flex items-center justify-center transition-colors cursor-pointer"
-                    title="弹出独立悬浮窗（切到别的应用也能看）"
-                    aria-label="弹出独立悬浮窗"
+                    title="弹出系统跨应用小窗（切到别的应用也能看）"
+                    aria-label="弹出系统跨应用小窗"
                   >
                     <PictureInPicture2 className="w-3.5 h-3.5" />
                   </button>
@@ -1333,15 +1623,32 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
         {/* Media Viewport */}
         <div
           data-testid="cinema-video-viewport"
-          className="relative flex-1 bg-zinc-950 overflow-hidden"
+          style={isEmbedded ? { backgroundColor: '#0F172A' } : undefined}
+          className={`relative flex-1 bg-zinc-950 overflow-hidden ${
+            isEmbedded ? 'z-[12] pointer-events-auto' : ''
+          }`}
         >
           {item.sourceType === 'builtin' && (
-            <canvas
-              ref={builtinCanvasRef}
-              width={640}
-              height={320}
-              className="w-full h-full object-cover block"
-            />
+            <>
+              <canvas
+                ref={builtinCanvasRef}
+                width={640}
+                height={320}
+                className="w-full h-full object-cover block"
+              />
+              {!isMini && (
+                <video
+                  ref={canvasPipVideoRef}
+                  muted
+                  playsInline
+                  autoPlay
+                  disablePictureInPicture={false}
+                  x-webkit-airplay="allow"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 right-0 w-[2px] h-[2px] opacity-[0.001]"
+                />
+              )}
+            </>
           )}
 
           {isVideoStream && (
@@ -1352,6 +1659,8 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               autoPlay={videoState.isPlaying}
               muted={muted}
               playsInline
+              disablePictureInPicture={false}
+              x-webkit-airplay="allow"
               onLoadStart={() => {
                 setIsBuffering(true);
                 setMediaError(null);
@@ -1815,7 +2124,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             alt=""
             aria-hidden="true"
             draggable={false}
-            className="pointer-events-none absolute inset-0 z-20 w-full h-full select-none"
+            className="pointer-events-none absolute inset-0 z-[13] w-full h-full select-none"
           />
         )}
 
@@ -1834,7 +2143,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             }
             className={
               isEmbedded
-                ? 'absolute z-30 flex flex-col gap-1 px-3 py-1.5 rounded-[16px] cinema-player-glass text-white'
+                ? 'absolute z-[22] pointer-events-auto flex flex-col gap-1 px-3 py-1.5 rounded-[16px] cinema-player-glass text-white'
                 : 'flex flex-col gap-1.5 px-4 py-2 bg-[#101A36]/95 text-white shrink-0 border-t border-white/12'
             }
           >
@@ -1884,7 +2193,10 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                   }}
                   disabled={!canControlProgress}
                   style={{
-                    background: `linear-gradient(90deg, #60A5FA 0%, #8B5CF6 ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
+                    background:
+                      uiTheme === 'classic'
+                        ? `linear-gradient(90deg, #4BA3FF 0%, #816BFF ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`
+                        : `linear-gradient(90deg, #FFE24A 0%, #FFB51A ${progressPct}%, rgba(255,255,255,0.22) ${progressPct}%)`,
                   }}
                   className={`flex-1 min-w-[60px] cinema-range ${
                     canControlProgress ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'
@@ -1947,17 +2259,19 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                     onVideoControl(nextAction, currentPlaybackTime());
                   }}
                   disabled={!canControlProgress}
-                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform ${
                     canControlProgress
-                      ? 'bg-white text-[#14234A] shadow-[0_2px_10px_rgba(255,255,255,0.32)] hover:scale-105 active:scale-95 cursor-pointer'
+                      ? uiTheme === 'classic'
+                        ? 'bg-white text-[#1E3B8A] shadow-[0_4px_12px_rgba(32,64,158,0.42)] hover:scale-105 active:scale-95 cursor-pointer'
+                        : 'bg-white text-[#232B42] border-[2px] border-[#232B42] shadow-[0_2px_0_rgba(15,23,42,0.5)] hover:scale-105 active:scale-95 cursor-pointer'
                       : 'bg-white/25 text-white/50 cursor-not-allowed'
                   }`}
                   aria-label={videoState.isPlaying ? '暂停同步播放' : '开始同步播放'}
                 >
                   {videoState.isPlaying ? (
-                    <Pause className="w-3.5 h-3.5 fill-current" />
+                    <Pause className="w-4 h-4 fill-current" />
                   ) : (
-                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
                   )}
                 </button>
 
@@ -2054,7 +2368,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
             }
             className={
               isEmbedded
-                ? 'absolute z-30 flex items-center gap-2 px-3 py-1.5 rounded-[16px] cinema-player-glass text-white text-xs'
+                ? 'absolute z-[22] pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-[16px] cinema-player-glass text-white text-xs'
                 : 'flex items-center gap-2 px-3.5 py-1.5 bg-[#101A36]/95 text-white text-xs shrink-0 border-t border-white/12'
             }
           >
@@ -2259,3 +2573,60 @@ function drawBuiltinVectorFilm(
   ctx.fill();
   ctx.restore();
 }
+
+/**
+ * 手机跨应用系统画中画期间，把最新的房间聊天气泡叠加绘制到内置影片画布底部，
+ * 让用户在其他 App 悬浮观看时也能顺带看到同伴发言。
+ */
+function drawPipChatCaptionOverlay(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  messages: { id: string; name: string; text: string }[]
+) {
+  const recent = messages.slice(-2);
+  if (recent.length === 0) return;
+
+  ctx.save();
+  ctx.font = '600 13px "Plus Jakarta Sans", "PingFang SC", sans-serif';
+  ctx.textBaseline = 'middle';
+
+  const padX = 12;
+  const pillH = 26;
+  const gap = 6;
+  const startY = h - 14 - (recent.length - 1) * (pillH + gap) - pillH / 2;
+
+  recent.forEach((m, idx) => {
+    const cy = startY + idx * (pillH + gap);
+    const namePart = `${m.name}: `;
+    const maxText = m.text.length > 26 ? `${m.text.slice(0, 26)}…` : m.text;
+    const nameW = ctx.measureText(namePart).width;
+    const textW = ctx.measureText(maxText).width;
+    const pillW = Math.min(w - 28, nameW + textW + padX * 2);
+    const x = 14;
+    const y = cy - pillH / 2;
+    const r = 13;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + pillW - r, y);
+    ctx.quadraticCurveTo(x + pillW, y, x + pillW, y + r);
+    ctx.lineTo(x + pillW, y + pillH - r);
+    ctx.quadraticCurveTo(x + pillW, y + pillH, x + pillW - r, y + pillH);
+    ctx.lineTo(x + r, y + pillH);
+    ctx.quadraticCurveTo(x, y + pillH, x, y + pillH - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#FCD34D';
+    ctx.fillText(namePart, x + padX, cy);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(maxText, x + padX + nameW, cy, Math.max(40, pillW - padX * 2 - nameW));
+  });
+
+  ctx.restore();
+}
+

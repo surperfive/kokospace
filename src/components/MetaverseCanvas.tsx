@@ -38,7 +38,8 @@ import {
   getPlayerWorldScale,
   isScreenEmbeddedInCutout,
 } from '../lib/screenLayout';
-import { CentralCinemaScreen } from './CentralCinemaScreen';
+import { CentralCinemaScreen, type CinemaPipControl } from './CentralCinemaScreen';
+import type { SystemPipResult } from '../lib/mobilePip';
 import { computePortraitZoom, type ContextCarryHint } from '../lib/mobileHudLogic';
 import { resolveFrameMovement } from '../lib/movementControl';
 import { playActionSfx } from '../lib/mobileGameSfx';
@@ -52,6 +53,8 @@ export interface MetaverseCanvasControl {
   walkTo: (x: number, y: number, seatId?: string | null) => void;
   cancelWalk: () => void;
   tapAtClientPoint: (clientX: number, clientY: number) => void;
+  toggleSystemPip: () => Promise<SystemPipResult>;
+  exitSystemPip: () => Promise<void>;
 }
 
 export interface MetaverseHudContext {
@@ -156,6 +159,10 @@ interface MetaverseCanvasProps {
   pipContainer?: HTMLElement | null;
   onTogglePip?: () => void;
   pipSupported?: boolean;
+  /** 是否支持手机/浏览器系统级视频画中画（跨应用小窗） */
+  canUseSystemPip?: boolean;
+  /** 系统级视频画中画进入/退出回调 */
+  onSystemPipChange?: (active: boolean) => void;
   /** 递增信号：点「小窗」时主屏在用户手势里把声音打开 */
   unmuteSignal?: number;
   skipStepSec?: number;
@@ -164,6 +171,7 @@ interface MetaverseCanvasProps {
   canvasControlRef?: React.MutableRefObject<MetaverseCanvasControl | null>;
   onHudContextChange?: (ctx: MetaverseHudContext) => void;
   hideLegacyControls?: boolean;
+  uiTheme?: 'anime' | 'classic';
 }
 
 export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
@@ -204,6 +212,8 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   pipContainer = null,
   onTogglePip,
   pipSupported = false,
+  canUseSystemPip = false,
+  onSystemPipChange,
   unmuteSignal = 0,
   skipStepSec = 30,
   autoSkipOutroSec = 0,
@@ -211,10 +221,12 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
   canvasControlRef,
   onHudContextChange,
   hideLegacyControls = true,
+  uiTheme = 'anime',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const actorCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const systemPipControlRef = useRef<CinemaPipControl | null>(null);
   const bubbleItemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const bubbleTailRefs = useRef<Map<string, SVGSVGElement>>(new Map());
   const [viewport, setViewport] = useState(() => ({
@@ -1463,6 +1475,15 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
       tapAtClientPoint: (clientX: number, clientY: number) => {
         handleWorldTapAtClientPoint(clientX, clientY);
       },
+      toggleSystemPip: async () => {
+        if (!systemPipControlRef.current) {
+          return { ok: false, active: false, reason: 'not-ready' };
+        }
+        return systemPipControlRef.current.toggleSystemPip();
+      },
+      exitSystemPip: async () => {
+        await systemPipControlRef.current?.exitSystemPip();
+      },
     };
     return () => {
       canvasControlRef.current = null;
@@ -1527,6 +1548,9 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         isTheaterFocused={isTheaterFocused}
         deferMedia={isMini}
         unmuteSignal={unmuteSignal}
+        miniChat={miniChat}
+        systemPipControlRef={systemPipControlRef}
+        onSystemPipChange={onSystemPipChange}
         onToggleTheaterFocus={onToggleTheaterFocus}
         onOpenQueue={onOpenQueue}
         onVideoControl={onVideoControl}
@@ -1539,6 +1563,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         skipStepSec={skipStepSec}
         autoSkipOutroSec={autoSkipOutroSec}
         activeWidgets={activeWidgets}
+        uiTheme={uiTheme}
       />
 
       {/* 透明前景画布（z-15，位于巨幕视频 z-12 上方、浮动表情 z-20 与 HUD z-30 下方）：人物、NPC 与 2.5D 遮挡摆件均在此绘制，可自然盖住视频 */}
@@ -1644,6 +1669,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
               pipMode={Boolean(pipContainer)}
               onTogglePip={onTogglePip}
               pipSupported={pipSupported}
+              canUseSystemPip={canUseSystemPip}
               onToggleMini={onToggleMini}
               onToggleTheaterFocus={onToggleTheaterFocus}
               miniChat={miniChat}
@@ -1660,6 +1686,7 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
               skipStepSec={skipStepSec}
               autoSkipOutroSec={autoSkipOutroSec}
               activeWidgets={[]}
+              uiTheme={uiTheme}
             />
           );
           // 独立悬浮窗开着时，小窗整个搬进那个 document；否则照旧贴在页面右下角

@@ -5,7 +5,10 @@ import {
   shouldEngageJoystickDrag,
 } from '../lib/movementControl';
 
+import type { UiTheme } from '../lib/uiTheme';
+
 interface MobileJoystickProps {
+  uiTheme?: UiTheme;
   onVectorChange: (vec: { dx: number; dy: number }) => void;
   /** True when the player is currently walking to a click-to-move destination. */
   isAutoWalking?: boolean;
@@ -16,6 +19,7 @@ interface MobileJoystickProps {
 }
 
 export const MobileJoystick: React.FC<MobileJoystickProps> = ({
+  uiTheme = 'anime',
   onVectorChange,
   isAutoWalking = false,
   onTapToMove,
@@ -170,54 +174,101 @@ export const MobileJoystick: React.FC<MobileJoystickProps> = ({
       onPointerCancel={() => {
         resetPointerState();
       }}
-      className={`relative w-[88px] h-[88px] rounded-full select-none touch-none flex items-center justify-center cursor-pointer active:cursor-grabbing transition-all duration-150 ${
-        active ? 'opacity-100' : isAutoWalking ? 'opacity-95' : 'opacity-82 hover:opacity-95'
+      className={`relative w-[84px] h-[84px] rounded-full select-none touch-none flex items-center justify-center cursor-pointer active:cursor-grabbing transition-all duration-150 ${
+        active ? 'opacity-100' : isAutoWalking ? 'opacity-95' : 'opacity-88 hover:opacity-100'
       }`}
       style={{
-        background: active
-          ? 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.40) 0%, rgba(214,228,255,0.26) 100%)'
-          : isAutoWalking
-            ? 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.36) 0%, rgba(196,210,255,0.22) 100%)'
-            : 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.28) 0%, rgba(210,224,255,0.16) 100%)',
-        border: active
-          ? '1.5px solid rgba(255,255,255,0.78)'
-          : isAutoWalking
-            ? '1.5px solid rgba(132,148,255,0.78)'
-            : '1.5px solid rgba(255,255,255,0.48)',
-        boxShadow: active
-          ? 'inset 0 1px 10px rgba(255,255,255,0.42), 0 0 18px rgba(96,138,255,0.28), 0 8px 20px rgba(18,32,74,0.18)'
-          : isAutoWalking
-            ? 'inset 0 1px 10px rgba(255,255,255,0.38), 0 0 16px rgba(114,126,255,0.34), 0 6px 18px rgba(18,32,74,0.16)'
-            : 'inset 0 1px 8px rgba(255,255,255,0.30), 0 6px 18px rgba(18,32,74,0.16)',
+        background:
+          uiTheme === 'classic'
+            ? active
+              ? 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.68) 0%, rgba(186,214,255,0.44) 100%)'
+              : isAutoWalking
+                ? 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.58) 0%, rgba(164,238,224,0.34) 100%)'
+                : 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.50) 0%, rgba(212,228,255,0.28) 100%)'
+            : active
+              ? 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.62) 0%, rgba(186,222,255,0.42) 100%)'
+              : isAutoWalking
+                ? 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.52) 0%, rgba(178,242,226,0.34) 100%)'
+                : 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.48) 0%, rgba(208,230,255,0.30) 100%)',
+        border:
+          uiTheme === 'classic'
+            ? active
+              ? '2px solid rgba(255, 255, 255, 0.96)'
+              : isAutoWalking
+                ? '2px solid rgba(43, 203, 164, 0.85)'
+                : '1.5px solid rgba(255, 255, 255, 0.86)'
+            : active
+              ? '2px solid #232B42'
+              : isAutoWalking
+                ? '2px solid rgba(29, 181, 136, 0.92)'
+                : '2px solid rgba(35, 43, 66, 0.58)',
+        boxShadow:
+          uiTheme === 'classic'
+            ? 'inset 0 2px 0 rgba(255,255,255,0.75), 0 8px 20px rgba(34,62,140,0.16)'
+            : active
+              ? 'inset 0 2px 0 rgba(255,255,255,0.7), 0 4px 0 rgba(35,43,66,0.28)'
+              : 'inset 0 2px 0 rgba(255,255,255,0.65), 0 4px 12px rgba(24,38,76,0.16)',
       }}
     >
-      {/* Ultra-minimal cardinal indicator dots */}
-      <span className="pointer-events-none absolute top-2 w-1 h-1 rounded-full bg-white/65" />
-      <span className="pointer-events-none absolute bottom-2 w-1 h-1 rounded-full bg-white/65" />
-      <span className="pointer-events-none absolute left-2 w-1 h-1 rounded-full bg-white/65" />
-      <span className="pointer-events-none absolute right-2 w-1 h-1 rounded-full bg-white/65" />
+      {/* Cardinal indicator dots */}
+      <span
+        className={`pointer-events-none absolute top-2 w-1.5 h-1.5 rounded-full ${
+          uiTheme === 'classic' ? 'bg-white/80' : 'bg-[#232B42]/45'
+        }`}
+      />
+      <span
+        className={`pointer-events-none absolute bottom-2 w-1.5 h-1.5 rounded-full ${
+          uiTheme === 'classic' ? 'bg-white/80' : 'bg-[#232B42]/45'
+        }`}
+      />
+      <span
+        className={`pointer-events-none absolute left-2 w-1.5 h-1.5 rounded-full ${
+          uiTheme === 'classic' ? 'bg-white/80' : 'bg-[#232B42]/45'
+        }`}
+      />
+      <span
+        className={`pointer-events-none absolute right-2 w-1.5 h-1.5 rounded-full ${
+          uiTheme === 'classic' ? 'bg-white/80' : 'bg-[#232B42]/45'
+        }`}
+      />
 
-      {/* Inner tactile frosted pearl thumb nub */}
+      {/* Inner thumb nub */}
       <div
         className="w-9 h-9 rounded-full pointer-events-none flex items-center justify-center"
         style={{
           transform: `translate(${knob.x}px, ${knob.y}px)`,
           transition: active ? 'none' : 'transform 140ms cubic-bezier(0.16, 1, 0.3, 1)',
-          background: active
-            ? 'linear-gradient(135deg, #4B7BFF 0%, #7C5CFF 100%)'
-            : 'linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(235,243,255,0.86) 100%)',
-          border: '1.5px solid rgba(255,255,255,0.92)',
-          boxShadow: active
-            ? 'inset 0 1px 1px rgba(255,255,255,0.45), 0 0 14px rgba(106,102,255,0.52), 0 4px 10px rgba(26,48,118,0.26)'
-            : 'inset 0 1px 1px rgba(255,255,255,0.95), 0 4px 12px rgba(24,46,110,0.22)',
+          background:
+            uiTheme === 'classic'
+              ? active
+                ? 'linear-gradient(135deg, #4B7BFF 0%, #7C5CFF 100%)'
+                : 'linear-gradient(180deg, #FFFFFF 0%, #EDF4FF 100%)'
+              : active
+                ? 'linear-gradient(180deg, #54AEFF 0%, #2C78F6 100%)'
+                : 'linear-gradient(180deg, #FFFFFF 0%, #E8F3FF 100%)',
+          border: uiTheme === 'classic' ? '2px solid #FFFFFF' : '2px solid #232B42',
+          boxShadow:
+            uiTheme === 'classic'
+              ? active
+                ? '0 4px 12px rgba(79, 108, 252, 0.42)'
+                : 'inset 0 1px 0 #FFFFFF, 0 4px 10px rgba(36, 66, 146, 0.18)'
+              : active
+                ? 'inset 0 1.5px 0 rgba(255,255,255,0.5), 0 3px 0 #232B42'
+                : 'inset 0 1.5px 0 #FFFFFF, 0 3px 0 rgba(35,43,66,0.28)',
         }}
       >
         {isAutoWalking && !active ? (
-          <div className="w-2.5 h-2.5 rounded-[3px] bg-[#5B6CF6]" />
+          <div className="w-2.5 h-2.5 rounded-[3px] bg-[#18B488]" />
         ) : (
           <div
             className={`w-2.5 h-2.5 rounded-full ${
-              active ? 'bg-white/75' : 'bg-[#6A8CE8]/45'
+              active
+                ? uiTheme === 'classic'
+                  ? 'bg-white'
+                  : 'bg-[#FFD426]'
+                : uiTheme === 'classic'
+                  ? 'bg-[#4B7BFF]'
+                  : 'bg-[#3B82F6]'
             }`}
           />
         )}
