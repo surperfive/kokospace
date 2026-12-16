@@ -805,7 +805,15 @@ export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({
         if (stuck || !isBlocked(nextX, lp.y, theme)) lp.x = nextX;
         if (stuck || !isBlocked(lp.x, nextY, theme)) lp.y = nextY;
 
-        if (Math.abs(nx) > Math.abs(ny)) {
+        const myOutfitStyle = meState?.avatar.outfitStyle ?? fallbackIdentity?.avatar.outfitStyle;
+        const isSideWalkOnly = myOutfitStyle === 'urban' || myOutfitStyle === 'girl';
+        if (isSideWalkOnly) {
+          if (Math.abs(nx) > 0.12) {
+            lp.dir = nx < 0 ? 'left' : 'right';
+          } else if (lp.dir !== 'left' && lp.dir !== 'right') {
+            lp.dir = 'right';
+          }
+        } else if (Math.abs(nx) > Math.abs(ny)) {
           lp.dir = nx < 0 ? 'left' : 'right';
         } else {
           lp.dir = ny < 0 ? 'up' : 'down';

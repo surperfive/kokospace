@@ -84,6 +84,30 @@ test('default urban avatar and classic user-layer avatar resolve cleanly across 
       }
     }
   }
+
+  for (const pack of ['urban', 'girl'] as const) {
+    for (let i = 0; i < 4; i++) {
+      assert.equal(
+        fs.existsSync(path.join(publicDir, `assets/avatar-parts/packs/${pack}/body/back_walk_${i}.png`)),
+        false,
+        `Unexpected ${pack} back_walk_${i}.png`
+      );
+      assert.equal(
+        fs.existsSync(path.join(publicDir, `assets/avatar-parts/packs/${pack}/body/front_walk_${i}.png`)),
+        false,
+        `Unexpected ${pack} front_walk_${i}.png`
+      );
+    }
+    for (const dir of dirs) {
+      const cfg = { ...MAPS_DEFAULT_AVATAR, hairStyle: pack, eyeStyle: pack, outfitStyle: pack };
+      const pWalk = resolvePaperDollParts(cfg, dir, true, false, false, 0);
+      assert.ok(
+        pWalk.dir === 'left' || pWalk.dir === 'right',
+        `Expected ${pack} walking dir to stay left/right, got ${pWalk.dir}`
+      );
+      assert.ok(!pWalk.bodyPose.startsWith('back_walk_') && !pWalk.bodyPose.startsWith('front_walk_'));
+    }
+  }
 });
 
 test('all swappable combinations and custom uploaded layer overrides resolve cleanly and exist on disk', () => {

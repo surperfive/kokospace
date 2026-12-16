@@ -236,8 +236,6 @@ export function resolvePaperDollParts(
   _isCarrying: boolean,
   timeMs: number
 ): ResolvedPaperDollParts {
-  const view: PaperDollView = dir === 'up' ? 'back' : dir === 'down' ? 'front' : dir;
-  const mirrorSideAssets = dir === 'right';
   const stepIdx = Math.floor(timeMs / 138) % 4;
   const idleIdx = Math.floor(timeMs / 440);
 
@@ -250,7 +248,20 @@ export function resolvePaperDollParts(
   const customHead = avatar.customLayers?.head?.trim() || '';
   const customHairCap = avatar.customLayers?.hairCap?.trim() || '';
 
-  // ── Layer 1: 服装与身体（5 套统一 24 帧序列） ──
+  // 新版星旅与幻紫少女在行走时仅保留左右行走动画，垂直移动统一保持左右朝向
+  const effectiveDir: 'down' | 'up' | 'left' | 'right' =
+    !customBody &&
+    isMoving &&
+    !isSitting &&
+    (outfitId === 'urban' || outfitId === 'girl') &&
+    (dir === 'up' || dir === 'down')
+      ? 'right'
+      : dir;
+
+  const view: PaperDollView = effectiveDir === 'up' ? 'back' : effectiveDir === 'down' ? 'front' : effectiveDir;
+  const mirrorSideAssets = effectiveDir === 'right';
+
+  // ── Layer 1: 服装与身体 ──
   let bodyPose = '';
   let bodyUrl = '';
   if (customBody) {
@@ -258,26 +269,26 @@ export function resolvePaperDollParts(
     bodyUrl = customBody;
   } else {
     if (isSitting || !isMoving) {
-      if (dir === 'up') bodyPose = 'back_idle_0';
-      else if (dir === 'left') bodyPose = `left_idle_${idleIdx % 2}`;
-      else if (dir === 'right') bodyPose = `right_idle_${idleIdx % 2}`;
+      if (effectiveDir === 'up') bodyPose = 'back_idle_0';
+      else if (effectiveDir === 'left') bodyPose = `left_idle_${idleIdx % 2}`;
+      else if (effectiveDir === 'right') bodyPose = `right_idle_${idleIdx % 2}`;
       else bodyPose = `front_idle_${idleIdx % 3}`;
     } else {
-      if (dir === 'up') {
+      if (effectiveDir === 'up') {
         const seq =
-          outfitId === 'pleated' || outfitId === 'sailor' || outfitId === 'sakura' || outfitId === 'urban' || outfitId === 'girl'
+          outfitId === 'pleated' || outfitId === 'sailor' || outfitId === 'sakura'
             ? ['back_walk_0', 'back_walk_1', 'back_walk_2', 'back_walk_3']
             : ['back_walk_0', 'back_idle_0', 'back_walk_2', 'back_idle_0'];
         bodyPose = seq[stepIdx];
-      } else if (dir === 'left') {
+      } else if (effectiveDir === 'left') {
         const seq = ['left_walk_0', 'left_idle_0', 'left_walk_1', 'left_idle_1'];
         bodyPose = seq[stepIdx];
-      } else if (dir === 'right') {
+      } else if (effectiveDir === 'right') {
         const seq = ['right_walk_0', 'right_idle_0', 'right_walk_1', 'right_idle_1'];
         bodyPose = seq[stepIdx];
       } else {
         const seq =
-          outfitId === 'pleated' || outfitId === 'sakura' || outfitId === 'urban' || outfitId === 'girl'
+          outfitId === 'pleated' || outfitId === 'sakura'
             ? ['front_walk_0', 'front_idle_0', 'front_walk_2', 'front_idle_2']
             : ['front_walk_0', 'front_idle_0', 'front_walk_1', 'front_idle_2'];
         bodyPose = seq[stepIdx];
@@ -286,15 +297,15 @@ export function resolvePaperDollParts(
     bodyUrl = `${getBodyBaseDir(outfitId)}/${bodyPose}.png`;
   }
 
-  // ── Layer 2: 头部与五官（13 种原生 4 向头脸） ──
-  const headUrl = customHead || getHeadUrlForEye(eyeId, dir);
+  // ── Layer 2: 头部与五官 ──
+  const headUrl = customHead || getHeadUrlForEye(eyeId, effectiveDir);
 
-  // ── Layer 0 & Layer 3: 发型与帽子（7 款原生 4 向发帽，长发自动拆出背层） ──
-  const hairUrl = customHairCap || getHairCapUrl(hairId, dir);
-  const backHairUrl = customHairCap ? null : getBackHairCapUrl(hairId, dir);
+  // ── Layer 0 & Layer 3: 发型与帽子（长发自动拆出背层） ──
+  const hairUrl = customHairCap || getHairCapUrl(hairId, effectiveDir);
+  const backHairUrl = customHairCap ? null : getBackHairCapUrl(hairId, effectiveDir);
 
   return {
-    dir,
+    dir: effectiveDir,
     view,
     mirrorSideAssets,
     backHairUrl,
@@ -1028,6 +1039,7 @@ export function drawPaperDollAvatar(
   rootSy: number
 ): boolean {
   const parts = resolvePaperDollParts(avatar, dir, isMoving, isSitting, isCarrying, timeMs);
+  const renderDir = parts.dir;
 
   let effectiveBodyPose = parts.bodyPose;
   let bodyImg = getTintedPart(
@@ -1039,7 +1051,7 @@ export function drawPaperDollAvatar(
     parts.outfitId
   );
   if (!bodyImg && !parts.hasCustomBody) {
-    const fallbackPose = dir === 'up' ? 'back_idle_0' : dir === 'left' ? 'left_idle_0' : dir === 'right' ? 'right_idle_0' : 'front_idle_0';
+    const fallbackPose = renderDir === 'up' ? 'back_idle_0' : renderDir === 'left' ? 'left_idle_0' : renderDir === 'right' ? 'right_idle_0' : 'front_idle_0';
     effectiveBodyPose = fallbackPose;
     const fallbackUrl = `${getBodyBaseDir(parts.outfitId)}/${fallbackPose}.png`;
     bodyImg = getTintedPart(
@@ -1128,23 +1140,23 @@ export function drawPaperDollAvatar(
       ctx.restore();
     } else if (parts.outfitId === 'urban') {
       const targetBodyH = isUrbanSet ? 84 : 112;
-      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, dir, isMoving, isSitting);
+      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, renderDir, isMoving, isSitting);
       drawAnchoredBottomByHeight(ctx, bodyImg, bodyCx, CHAR_SPACE_H, targetBodyH);
     } else if (parts.outfitId === 'girl') {
       const targetBodyH = isGirlSet || isChibiHead ? 92 : 116;
-      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, dir, isMoving, isSitting);
+      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, renderDir, isMoving, isSitting);
       drawAnchoredBottomByHeight(ctx, bodyImg, bodyCx, CHAR_SPACE_H + 1, targetBodyH);
     } else {
       const isWalkFrame = effectiveBodyPose.includes('_walk_');
       const targetBodyH =
-        dir === 'left' || dir === 'right'
+        renderDir === 'left' || renderDir === 'right'
           ? isWalkFrame
             ? 148
             : 150
-          : dir === 'up' && isWalkFrame
+          : renderDir === 'up' && isWalkFrame
             ? 146
             : 140;
-      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, dir, isMoving, isSitting);
+      const bodyCx = getBodyPoseOffsetX(parts.outfitId, effectiveBodyPose, renderDir, isMoving, isSitting);
       drawAnchoredBottomByHeight(ctx, bodyImg, bodyCx, CHAR_SPACE_H, targetBodyH);
     }
   }
@@ -1154,7 +1166,7 @@ export function drawPaperDollAvatar(
 
   // ── Layer 2: 头部与五官 ──
   if (headImg) {
-    const headCx = getHeadOffsetX(dir);
+    const headCx = getHeadOffsetX(renderDir);
     if (parts.hasCustomHead) {
       ctx.save();
       if (parts.mirrorSideAssets) ctx.scale(-1, 1);
@@ -1162,20 +1174,20 @@ export function drawPaperDollAvatar(
       ctx.restore();
     } else if (parts.eyeId === 'urban') {
       if (isUrbanSet) {
-        drawCenteredByWidth(ctx, headImg, dir === 'up' ? 0 : headCx, 30, 183);
+        drawCenteredByWidth(ctx, headImg, renderDir === 'up' ? 0 : headCx, 30, 183);
       } else {
-        drawCenteredByWidth(ctx, headImg, dir === 'up' ? 0 : headCx, 12, 166);
+        drawCenteredByWidth(ctx, headImg, renderDir === 'up' ? 0 : headCx, 12, 166);
       }
     } else if (parts.eyeId === 'girl') {
-      const girlHeadCx = dir === 'left' ? 5.5 : -5.5;
+      const girlHeadCx = renderDir === 'left' ? 5.5 : -5.5;
       if (isGirlSet || parts.outfitId === 'urban') {
         drawCenteredByWidth(ctx, headImg, girlHeadCx, 28, 171);
       } else {
         drawCenteredByWidth(ctx, headImg, girlHeadCx * 0.88, 10, 156);
       }
-    } else if (dir === 'left' || dir === 'right') {
+    } else if (renderDir === 'left' || renderDir === 'right') {
       drawCenteredByWidth(ctx, headImg, headCx, 15, 140);
-    } else if (dir === 'up') {
+    } else if (renderDir === 'up') {
       drawCenteredByWidth(ctx, headImg, headCx, 17, 156);
     } else {
       drawCenteredByWidth(ctx, headImg, headCx, 17, 158);
