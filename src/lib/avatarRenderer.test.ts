@@ -162,6 +162,22 @@ test('selective pixel recoloring preserves dark outlines and white highlights wh
   // Sakura burgundy dress shifts to emerald green while pale blue-white socks stay untouched
   const [dr, dg, db] = recolorPixelByRegion(120, 62, 66, 'body', '#FCE2D4', '#3EC495', 'sakura');
   assert.ok(dg > dr && dg > db, `Expected green-tinted sakura dress, got (${dr},${dg},${db})`);
+
+  // Girl lavender hair shifts to sky blue while neon-pink headset & hairclip accents stay protected
+  const [ghr, ghg, ghb] = recolorPixelByRegion(235, 212, 242, 'haircap', '#5894EE', '#CFAAE6', 'girl');
+  assert.ok(ghb > ghr, `Expected blue-tinted girl hair, got (${ghr},${ghg},${ghb})`);
+  assert.deepEqual(recolorPixelByRegion(255, 127, 177, 'haircap', '#5894EE', '#CFAAE6', 'girl'), [255, 127, 177]);
+
+  // Girl bright peach skin shifts to tan while rosy blush & purple eyes stay protected
+  const [gsr, gsg, gsb] = recolorPixelByRegion(255, 232, 224, 'head', '#BA7B59', undefined, 'girl');
+  assert.ok(gsr < 220 && gsr > gsg && gsg > gsb, `Expected tanned girl skin, got (${gsr},${gsg},${gsb})`);
+  assert.deepEqual(recolorPixelByRegion(255, 208, 208, 'head', '#BA7B59', undefined, 'girl'), [255, 208, 208]);
+  assert.deepEqual(recolorPixelByRegion(208, 144, 248, 'head', '#BA7B59', undefined, 'girl'), [208, 144, 248]);
+
+  // Girl lavender romper/socks shift to emerald green while dark charcoal hoodie stays protected
+  const [gor, gog, gob] = recolorPixelByRegion(207, 170, 230, 'body', '#FCE2D4', '#3EC495', 'girl');
+  assert.ok(gog > gor && gog > gob, `Expected green-tinted girl outfit, got (${gor},${gog},${gob})`);
+  assert.deepEqual(recolorPixelByRegion(70, 54, 72, 'body', '#FCE2D4', '#3EC495', 'girl'), [70, 54, 72]);
 });
 
 test('head, haircap, and body per-pose offsets lock all outfits and hairstyles onto the vertical centerline', () => {

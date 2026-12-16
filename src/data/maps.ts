@@ -419,8 +419,8 @@ export const DEFAULT_AVATAR: AvatarConfig = {
 };
 
 export const SKIN_PALETTE = ['#FCE2D4', '#FFEAD9', '#F6C8AD', '#E2A17E', '#BA7B59'];
-export const HAIR_PALETTE = ['#4B5066', '#FFE338', '#332934', '#754C3B', '#FF7688', '#F2944B', '#5894EE', '#B580F5', '#F3EFEA'];
-export const OUTFIT_PALETTE = ['#24358E', '#4589E8', '#FF6B7A', '#F5B82E', '#3EC495', '#8C6CF0', '#393E4F', '#FF8749'];
+export const HAIR_PALETTE = ['#4B5066', '#EBD4F2', '#FFE338', '#332934', '#754C3B', '#FF7688', '#F2944B', '#5894EE', '#B580F5', '#F3EFEA'];
+export const OUTFIT_PALETTE = ['#24358E', '#CFAAE6', '#4589E8', '#FF6B7A', '#F5B82E', '#3EC495', '#8C6CF0', '#393E4F', '#FF8749'];
 
 export const BUILTIN_REACTIONS = [
   { emoji: '❤️', label: '比心' },

@@ -2,6 +2,7 @@ export type MapId = 'sunset-rooftop' | 'forest-cinema' | 'gallery-theater' | 'fo
 
 export type HairStyle =
   | 'urban'
+  | 'girl'
   | 'bob'
   | 'sailor'
   | 'explorer'
@@ -12,6 +13,7 @@ export type HairStyle =
   | string;
 export type EyeStyle =
   | 'urban'
+  | 'girl'
   | 'rainbow'
   | 'happy'
   | 'surprised'
@@ -26,7 +28,7 @@ export type EyeStyle =
   | 'sakuraSweet'
   | 'sakuraShy'
   | string;
-export type OutfitStyle = 'urban' | 'pleated' | 'sailor' | 'explorer' | 'punk' | 'wuxia' | 'sakura' | string;
+export type OutfitStyle = 'urban' | 'girl' | 'pleated' | 'sailor' | 'explorer' | 'punk' | 'wuxia' | 'sakura' | string;
 export type AccessoryStyle = 'cap' | 'none' | string;
 
 export interface CustomAvatarLayers {
