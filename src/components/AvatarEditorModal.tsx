@@ -24,6 +24,7 @@ interface AvatarEditorModalProps {
 const THEME_PRESETS = [
   { id: 'urban', label: '新版星旅', hairStyle: 'urban', eyeStyle: 'urban', outfitStyle: 'urban', hairColor: '#4B5066', outfitColor: '#24358E', thumb: '/assets/avatar-parts/packs/urban/body/front_idle_0.png' },
   { id: 'girl', label: '幻紫少女·Girl', hairStyle: 'girl', eyeStyle: 'girl', outfitStyle: 'girl', hairColor: '#EBD4F2', outfitColor: '#CFAAE6', thumb: '/assets/avatar-parts/packs/girl/body/front_idle_0.png' },
+  { id: 'aoi', label: 'aoi', hairStyle: 'aoi', eyeStyle: 'aoi', outfitStyle: 'aoi', hairColor: '#CBE0FA', outfitColor: '#7286FA', thumb: '/assets/avatar-parts/packs/aoi/body/front_idle_0.png' },
   { id: 'default', label: '经典潮流', hairStyle: 'bob', eyeStyle: 'rainbow', outfitStyle: 'pleated', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/user-layers/body/front_idle_0.png' },
   { id: 'sailor', label: '学院水手', hairStyle: 'sailor', eyeStyle: 'sailor', outfitStyle: 'sailor', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/packs/sailor/body/front_idle_0.png' },
   { id: 'explorer', label: '探险家', hairStyle: 'explorer', eyeStyle: 'explorer', outfitStyle: 'explorer', hairColor: '#FFE338', outfitColor: '#4589E8', thumb: '/assets/avatar-parts/packs/explorer/body/front_idle_0.png' },
@@ -35,6 +36,7 @@ const THEME_PRESETS = [
 const HAIR_OPTIONS = [
   { id: 'urban', label: '星旅蓝帽', thumb: '/assets/avatar-parts/packs/urban/haircap/front.png' },
   { id: 'girl', label: '幻紫耳机双尾', thumb: '/assets/avatar-parts/packs/girl/haircap/front.png' },
+  { id: 'aoi', label: 'aoi', thumb: '/assets/avatar-parts/packs/aoi/haircap/front.png' },
   { id: 'bob', label: '原版鸭舌帽', thumb: '/assets/avatar-parts/user-layers/haircap/front.png' },
   { id: 'sailor', label: '水手双麻花', thumb: '/assets/avatar-parts/packs/sailor/haircap/front.png' },
   { id: 'explorer', label: '探险护目镜', thumb: '/assets/avatar-parts/packs/explorer/haircap/front.png' },
@@ -47,6 +49,7 @@ const HAIR_OPTIONS = [
 const EYE_OPTIONS = [
   { id: 'urban', label: '星旅蓝眸', thumb: '/assets/avatar-parts/packs/urban/head/front_calm.png' },
   { id: 'girl', label: '幻紫甜酷眸', thumb: '/assets/avatar-parts/packs/girl/head/front_calm.png' },
+  { id: 'aoi', label: 'aoi', thumb: '/assets/avatar-parts/packs/aoi/head/front_calm.png' },
   { id: 'rainbow', label: '原版虹彩', thumb: '/assets/avatar-parts/user-layers/head/front_rainbow.png' },
   { id: 'happy', label: '虹彩大笑', thumb: '/assets/avatar-parts/user-layers/head/front_happy.png' },
   { id: 'surprised', label: '虹彩惊讶', thumb: '/assets/avatar-parts/user-layers/head/front_surprised.png' },
@@ -64,6 +67,7 @@ const EYE_OPTIONS = [
 const OUTFIT_OPTIONS = [
   { id: 'urban', label: '蓝领西装', thumb: '/assets/avatar-parts/packs/urban/body/front_idle_0.png' },
   { id: 'girl', label: '紫调连帽短裤', thumb: '/assets/avatar-parts/packs/girl/body/front_idle_0.png' },
+  { id: 'aoi', label: 'aoi', thumb: '/assets/avatar-parts/packs/aoi/body/front_idle_0.png' },
   { id: 'pleated', label: '原版百褶裙', thumb: '/assets/avatar-parts/user-layers/body/front_idle_0.png' },
   { id: 'sailor', label: '学院水手服', thumb: '/assets/avatar-parts/packs/sailor/body/front_idle_0.png' },
   { id: 'explorer', label: '探险家套装', thumb: '/assets/avatar-parts/packs/explorer/body/front_idle_0.png' },
@@ -176,10 +180,24 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
     onChangeAvatar({
       skinColor: pick(SKIN_PALETTE),
       hairStyle,
-      hairColor: hairStyle === 'urban' ? '#4B5066' : hairStyle === 'girl' ? '#EBD4F2' : '#FFE338',
+      hairColor:
+        hairStyle === 'urban'
+          ? '#4B5066'
+          : hairStyle === 'girl'
+            ? '#EBD4F2'
+            : hairStyle === 'aoi'
+              ? '#CBE0FA'
+              : '#FFE338',
       eyeStyle: pick(EYE_OPTIONS).id,
       outfitStyle,
-      outfitColor: outfitStyle === 'urban' ? '#24358E' : outfitStyle === 'girl' ? '#CFAAE6' : '#4589E8',
+      outfitColor:
+        outfitStyle === 'urban'
+          ? '#24358E'
+          : outfitStyle === 'girl'
+            ? '#CFAAE6'
+            : outfitStyle === 'aoi'
+              ? '#7286FA'
+              : '#4589E8',
       accessory: 'cap',
       customLayers: undefined,
     });

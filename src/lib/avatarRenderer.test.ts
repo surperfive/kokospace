@@ -85,7 +85,7 @@ test('default urban avatar and classic user-layer avatar resolve cleanly across 
     }
   }
 
-  for (const pack of ['urban', 'girl'] as const) {
+  for (const pack of ['urban', 'girl', 'aoi'] as const) {
     for (let i = 0; i < 4; i++) {
       assert.equal(
         fs.existsSync(path.join(publicDir, `assets/avatar-parts/packs/${pack}/body/back_walk_${i}.png`)),
@@ -202,6 +202,52 @@ test('selective pixel recoloring preserves dark outlines and white highlights wh
   const [gor, gog, gob] = recolorPixelByRegion(207, 170, 230, 'body', '#FCE2D4', '#3EC495', 'girl');
   assert.ok(gog > gor && gog > gob, `Expected green-tinted girl outfit, got (${gor},${gog},${gob})`);
   assert.deepEqual(recolorPixelByRegion(70, 54, 72, 'body', '#FCE2D4', '#3EC495', 'girl'), [70, 54, 72]);
+
+  // Aoi back hair layer resolves for front/left/right and clears on back view
+  const aoiFront = resolvePaperDollParts(
+    { ...MAPS_DEFAULT_AVATAR, hairStyle: 'aoi', eyeStyle: 'aoi', outfitStyle: 'aoi' },
+    'down',
+    false,
+    false,
+    false,
+    0
+  );
+  assert.equal(aoiFront.backHairUrl, '/assets/avatar-parts/packs/aoi/haircap/front_back.png');
+  const aoiLeft = resolvePaperDollParts(
+    { ...MAPS_DEFAULT_AVATAR, hairStyle: 'aoi', eyeStyle: 'aoi', outfitStyle: 'aoi' },
+    'left',
+    false,
+    false,
+    false,
+    0
+  );
+  assert.equal(aoiLeft.backHairUrl, '/assets/avatar-parts/packs/aoi/haircap/left_back.png');
+  const aoiBack = resolvePaperDollParts(
+    { ...MAPS_DEFAULT_AVATAR, hairStyle: 'aoi', eyeStyle: 'aoi', outfitStyle: 'aoi' },
+    'up',
+    false,
+    false,
+    false,
+    0
+  );
+  assert.equal(aoiBack.backHairUrl, null);
+
+  // Aoi ice-blue hair shifts to pink while pink ribbon and dark outline stay protected
+  const [ahr, ahg, ahb] = recolorPixelByRegion(203, 224, 248, 'haircap', '#FF7688', '#7286FA', 'aoi');
+  assert.ok(ahr > ahg && ahr > ahb, `Expected pink-tinted aoi hair, got (${ahr},${ahg},${ahb})`);
+  assert.deepEqual(recolorPixelByRegion(222, 110, 162, 'haircap', '#5894EE', '#7286FA', 'aoi'), [222, 110, 162]);
+  assert.deepEqual(recolorPixelByRegion(81, 97, 124, 'haircap', '#FF7688', '#7286FA', 'aoi'), [81, 97, 124]);
+
+  // Aoi bright peach skin shifts to tan while crimson eyes & rosy blush stay protected
+  const [asr, asg, asb] = recolorPixelByRegion(255, 236, 227, 'head', '#BA7B59', undefined, 'aoi');
+  assert.ok(asr < 220 && asr > asg && asg > asb, `Expected tanned aoi skin, got (${asr},${asg},${asb})`);
+  assert.deepEqual(recolorPixelByRegion(163, 55, 92, 'head', '#BA7B59', undefined, 'aoi'), [163, 55, 92]);
+  assert.deepEqual(recolorPixelByRegion(255, 208, 204, 'head', '#BA7B59', undefined, 'aoi'), [255, 208, 204]);
+
+  // Aoi cobalt bow & periwinkle shoes shift to emerald green while pure white sleeve highlights stay protected
+  const [aor, aog, aob] = recolorPixelByRegion(114, 134, 250, 'body', '#FCE2D4', '#3EC495', 'aoi');
+  assert.ok(aog > aor && aog > aob, `Expected green-tinted aoi bow, got (${aor},${aog},${aob})`);
+  assert.deepEqual(recolorPixelByRegion(252, 252, 255, 'body', '#FCE2D4', '#3EC495', 'aoi'), [252, 252, 255]);
 });
 
 test('head, haircap, and body per-pose offsets lock all outfits and hairstyles onto the vertical centerline', () => {

@@ -80,7 +80,6 @@ import {
   ComicDiamondEmblem,
   ComicExpandIcon,
   ComicGearIcon,
-  ComicHeroSparks,
   ComicMapIcon,
   ComicShareIcon,
   ComicShopIcon,
@@ -2501,8 +2500,8 @@ export default function App() {
               aria-label="主功能导航"
               className={
                 isWideDesktop
-                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(476px,calc(100%-240px))] min-w-[330px] z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-[1fr_1fr_1.65fr_1fr_1fr] items-end gap-1.5'
-                  : 'absolute bottom-2 inset-x-2 z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-[1fr_1fr_1.65fr_1fr_1fr] items-end gap-1.5'
+                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(476px,calc(100%-240px))] min-w-[330px] z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1.5'
+                  : 'absolute bottom-2 inset-x-2 z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1.5'
               }
             >
               {/* Tab 1: 地图 (Scene / Maps) */}
@@ -2551,60 +2550,32 @@ export default function App() {
                 </span>
               </button>
 
-              {/* Tab 3: Center Hero Skewed Gold 点播 Marquee Slab */}
+              {/* Tab 3: 点播 (Video Queue & AI Director) */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('queue')}
-                className="group relative flex flex-col items-center justify-end cursor-pointer focus:outline-none"
+                className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
                 aria-label="点播与 AI 点播"
               >
-                {/* Floating comic sparks above top-right corner */}
-                <ComicHeroSparks className="pointer-events-none absolute -top-[42px] right-1 z-20 w-7 h-5 drop-shadow-[0_1.5px_0_rgba(35,43,66,0.22)] transition-transform duration-150 group-hover:-translate-y-0.5" />
-
-                {/* Skewed sunshine-gold marquee slab */}
-                <div
-                  className={`relative z-10 -mt-6 w-full h-[52px] px-1.5 flex items-center justify-center gap-0.5 ${
-                    activeSheet === 'queue'
-                      ? 'anime-hero-vod-slab anime-hero-vod-slab-active'
-                      : 'anime-hero-vod-slab'
+                <span
+                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
+                    activeSheet === 'queue' ? 'anime-nav-card-active' : 'anime-nav-card'
                   }`}
                 >
-                  <ComicClapperboardIcon className="w-[42px] h-[38px] -ml-1 -mt-2.5 shrink-0 drop-shadow-[0_2px_0_rgba(28,35,54,0.25)]" />
-                  <div className="flex items-center gap-0.5 pr-0.5 shrink-0">
-                    <span className="font-display italic font-black text-[20px] leading-none tracking-tight anime-vod-title select-none">
-                      点播
-                    </span>
-                    <svg
-                      viewBox="0 0 14 14"
-                      className="w-3 h-3 shrink-0 translate-y-[1px]"
-                      aria-hidden="true"
-                    >
-                      <path
-                        d="M3 2L12 7L3 12V2Z"
-                        fill="#4EA8FF"
-                        stroke="#1E273D"
-                        strokeWidth="2.2"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </div>
-
+                  <ComicClapperboardIcon className="w-[34px] h-[30px] -mt-0.5" />
                   {videoState.queue.length > 0 && (
-                    <span className="absolute -top-2 -right-1.5 min-w-[19px] h-[19px] px-1 rounded-full bg-[#FF4A5C] text-white text-[9.5px] font-extrabold tabular-nums border-[2px] border-white shadow-xs flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF4A5C] text-white text-[9px] font-extrabold tabular-nums border-[2px] border-white flex items-center justify-center shadow-xs">
                       {videoState.queue.length}
                     </span>
                   )}
-                </div>
-
-                {/* Protruding dark-slate chin with 3 signature indicator dots */}
-                <div
-                  className="mt-[4px] -mb-[10px] px-5 pt-[4px] pb-[5px] rounded-b-[11px] bg-[#242C3E] border-x-[2px] border-b-[2px] border-[#1C2334] shadow-[0_3px_0_rgba(22,30,48,0.28)] flex items-center justify-center gap-1.5"
-                  aria-hidden="true"
+                </span>
+                <span
+                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
+                    activeSheet === 'queue' ? 'text-[#FFD83B]' : 'text-white'
+                  }`}
                 >
-                  <span className="w-[5.5px] h-[5.5px] rounded-full bg-[#FF7A2F]" />
-                  <span className="w-[5px] h-[5px] rounded-full bg-[#687896]" />
-                  <span className="w-[5px] h-[5px] rounded-full bg-[#687896]" />
-                </div>
+                  点播
+                </span>
               </button>
 
               {/* Tab 4: 聊天 (Chat) */}
@@ -2716,34 +2687,57 @@ export default function App() {
                 )}
               </button>
 
-              {/* Classic Tab 3: Elevated Circular Blue-Purple Gradient 点播 Orb */}
+              {/* Classic Tab 3: 点播（顶部圆角方形、底部直角平齐底栏 + 通透渐变紫玻璃与渐变描边） */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('queue')}
-                className="group relative flex flex-col items-center justify-end cursor-pointer focus:outline-none"
+                className="group relative h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer text-white focus:outline-none"
                 aria-label="点播与 AI 点播"
               >
-                <span
-                  className={`relative -mt-7 w-[54px] h-[54px] rounded-full flex items-center justify-center text-white ${
-                    activeSheet === 'queue'
-                      ? 'classic-vod-orb classic-vod-orb-active'
-                      : 'classic-vod-orb'
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute left-1/2 -translate-x-1/2 -top-[16px] -bottom-[6px] w-[72px] rounded-t-[18px] rounded-b-none overflow-hidden group-hover:brightness-105 transition-[filter] duration-150 ${
+                    activeSheet === 'queue' ? 'classic-vod-glass-active' : 'classic-vod-glass'
                   }`}
                 >
-                  <ListVideo className="w-6 h-6 stroke-[2.3]" />
-                  {videoState.queue.length > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF9A3C] text-white text-[9.5px] font-extrabold tabular-nums border-[2px] border-white flex items-center justify-center shadow-xs">
-                      {videoState.queue.length}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`mt-0.5 text-[10px] font-extrabold leading-none ${
-                    activeSheet === 'queue' ? 'text-[#2F6BFF]' : 'text-[#3D67CC]'
-                  }`}
-                >
+                  <svg
+                    viewBox="0 0 72 66"
+                    aria-hidden="true"
+                    className="w-full h-full"
+                  >
+                    <defs>
+                      <linearGradient id="classicVodStrokeIdle" x1="0%" y1="100%" x2="0%" y2="0%">
+                        <stop offset="0%" stopColor="#D6D0FF" stopOpacity="0.68" />
+                        <stop offset="48%" stopColor="#9082F4" stopOpacity="0.82" />
+                        <stop offset="100%" stopColor="#5848DC" stopOpacity="0.95" />
+                      </linearGradient>
+                      <linearGradient id="classicVodStrokeActive" x1="0%" y1="100%" x2="0%" y2="0%">
+                        <stop offset="0%" stopColor="#C8C0FF" stopOpacity="0.78" />
+                        <stop offset="48%" stopColor="#7F6FE8" stopOpacity="0.9" />
+                        <stop offset="100%" stopColor="#4A3AD2" stopOpacity="0.98" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M 0.75 66 L 0.75 18 A 17.25 17.25 0 0 1 18 0.75 L 54 0.75 A 17.25 17.25 0 0 1 71.25 18 L 71.25 66"
+                      fill="none"
+                      stroke={
+                        activeSheet === 'queue'
+                          ? 'url(#classicVodStrokeActive)'
+                          : 'url(#classicVodStrokeIdle)'
+                      }
+                      strokeWidth={activeSheet === 'queue' ? '1.5' : '1.2'}
+                    />
+                  </svg>
+                </div>
+                <ListVideo className="relative z-10 w-[26px] h-[26px] -mt-2 stroke-[2.1] transition-transform duration-150 group-hover:scale-105" />
+                <span className="relative z-10 text-[10.5px] font-bold leading-none mt-0.5">
                   点播
                 </span>
+                {videoState.queue.length > 0 && (
+                  <span className="absolute z-20 -top-[20px] right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF9A3C] text-white text-[9px] font-extrabold tabular-nums border-[1.5px] border-white flex items-center justify-center shadow-xs">
+                    {videoState.queue.length}
+                  </span>
+                )}
               </button>
 
               {/* Classic Tab 4: 聊天 */}
