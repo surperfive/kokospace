@@ -2647,15 +2647,25 @@ export default function App() {
               aria-label="主功能导航"
               className={
                 isWideDesktop
-                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(450px,calc(100%-240px))] min-w-[320px] z-30 classic-bottom-dock rounded-[26px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1'
-                  : 'absolute bottom-2 inset-x-2.5 z-30 classic-bottom-dock rounded-[26px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1'
+                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(450px,calc(100%-240px))] min-w-[320px] z-30 rounded-[26px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1'
+                  : 'absolute bottom-2 inset-x-2.5 z-30 rounded-[26px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1'
               }
             >
+              {/* Left & right frosted wings cut out cleanly around the 72px center 点播 card so the white bar never bleeds through it */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-0 right-[calc(50%+36px)] z-0 rounded-l-[26px] classic-bottom-dock-wing classic-bottom-dock-wing-left"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-[calc(50%+36px)] right-0 z-0 rounded-r-[26px] classic-bottom-dock-wing classic-bottom-dock-wing-right"
+              />
+
               {/* Classic Tab 1: 空间 */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('scene')}
-                className={`h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                className={`relative z-10 h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                   activeSheet === 'scene'
                     ? 'bg-[#EAF2FF] text-[#2F6BFF]'
                     : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
@@ -2670,7 +2680,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('shop')}
-                className={`relative h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                className={`relative z-10 h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                   activeSheet === 'shop'
                     ? 'bg-[#EAF2FF] text-[#2F6BFF]'
                     : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
@@ -2707,14 +2717,14 @@ export default function App() {
                   >
                     <defs>
                       <linearGradient id="classicVodStrokeIdle" x1="0%" y1="100%" x2="0%" y2="0%">
-                        <stop offset="0%" stopColor="#D6D0FF" stopOpacity="0.68" />
-                        <stop offset="48%" stopColor="#9082F4" stopOpacity="0.82" />
-                        <stop offset="100%" stopColor="#5848DC" stopOpacity="0.95" />
+                        <stop offset="0%" stopColor="#D6D0FF" stopOpacity="0.45" />
+                        <stop offset="52%" stopColor="#9082F4" stopOpacity="0.62" />
+                        <stop offset="100%" stopColor="#5848DC" stopOpacity="0.78" />
                       </linearGradient>
                       <linearGradient id="classicVodStrokeActive" x1="0%" y1="100%" x2="0%" y2="0%">
-                        <stop offset="0%" stopColor="#C8C0FF" stopOpacity="0.78" />
-                        <stop offset="48%" stopColor="#7F6FE8" stopOpacity="0.9" />
-                        <stop offset="100%" stopColor="#4A3AD2" stopOpacity="0.98" />
+                        <stop offset="0%" stopColor="#C8C0FF" stopOpacity="0.56" />
+                        <stop offset="52%" stopColor="#7F6FE8" stopOpacity="0.72" />
+                        <stop offset="100%" stopColor="#4A3AD2" stopOpacity="0.88" />
                       </linearGradient>
                     </defs>
                     <path
@@ -2729,8 +2739,8 @@ export default function App() {
                     />
                   </svg>
                 </div>
-                <ListVideo className="relative z-10 w-[26px] h-[26px] -mt-2 stroke-[2.1] transition-transform duration-150 group-hover:scale-105" />
-                <span className="relative z-10 text-[10.5px] font-bold leading-none mt-0.5">
+                <ListVideo className="relative z-10 w-[26px] h-[26px] -mt-2 stroke-[2.1] drop-shadow-[0_1px_2px_rgba(52,40,145,0.42)] transition-transform duration-150 group-hover:scale-105" />
+                <span className="relative z-10 text-[10.5px] font-bold leading-none mt-0.5 drop-shadow-[0_1px_2px_rgba(52,40,145,0.42)]">
                   点播
                 </span>
                 {videoState.queue.length > 0 && (
@@ -2744,7 +2754,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('chat')}
-                className={`relative h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                className={`relative z-10 h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                   activeSheet === 'chat'
                     ? 'bg-[#EAF2FF] text-[#2F6BFF]'
                     : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
@@ -2764,7 +2774,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('avatar')}
-                className={`relative h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                className={`relative z-10 h-[44px] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                   activeSheet === 'avatar'
                     ? 'bg-[#EAF2FF] text-[#2F6BFF]'
                     : 'text-[#5A75B0] hover:bg-[#F3F7FF]'
