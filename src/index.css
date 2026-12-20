@@ -1404,6 +1404,13 @@
   box-shadow:
     inset 0 1px 0 #FFFFFF,
     0 6px 18px rgba(36, 62, 138, 0.15);
+  outline: none;
+}
+.classic-top-pill:focus,
+.classic-top-pill:focus-visible,
+.classic-top-pill button:focus,
+.classic-top-pill button:focus-visible {
+  outline: none;
 }
 
 .classic-tool-rail {

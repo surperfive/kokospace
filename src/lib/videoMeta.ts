@@ -67,20 +67,32 @@ const SHORT_LINK_RE = /https?:\/\/b23\.tv\/[0-9A-Za-z]+/i;
  * av 号 → BV 号（B 站官方那套混淆算法，纯数学，不需要联网）
  * 为什么需要：老链接和部分短链跳过去还是 `av123` 形式，只有 BV 才是全局稳定的标识。
  */
-const BV_TABLE = 'fZodR9XQDSUm21yCkr6zBqiveYah8bt4xsWpHnJE7jL5VG3guMTKNPAwcF';
-const BV_S = [11, 10, 3, 8, 4, 6];
-const BV_XOR = 177451812;
-const BV_ADD = 8728348608;
+const BV_ALPHABET = 'FcwAPNKTMug3GV5Lj7EJnHpWsx4tb8haYeviqBz6rkCy12mUSDQX9RdoZf';
+const BV_XOR = 23442827791579n;
+const BV_MAX_AID = 1n << 51n;
+const BV_BASE = 58n;
 
 export function avToBvid(avid: number | string): string | null {
-  const av = typeof avid === 'string' ? parseInt(avid.replace(/\D/g, ''), 10) : avid;
-  if (!Number.isFinite(av) || av <= 0) return null;
-  const x = (av ^ BV_XOR) + BV_ADD;
-  const r = ['B', 'V', '1', ' ', ' ', '4', ' ', '1', ' ', '7', ' ', ' '];
-  for (let i = 0; i < 6; i++) {
-    r[BV_S[i]] = BV_TABLE[Math.floor(x / Math.pow(58, i)) % 58];
+  const digits = typeof avid === 'string' ? avid.replace(/\D/g, '') : String(Math.floor(avid));
+  if (!digits) return null;
+  let av: bigint;
+  try {
+    av = BigInt(digits);
+  } catch {
+    return null;
   }
-  return r.join('');
+  if (av <= 0n || av >= BV_MAX_AID) return null;
+  const bytes = ['B', 'V', '1', '0', '0', '0', '0', '0', '0', '0', '0', '0'];
+  let bvIndex = bytes.length - 1;
+  let tmp = (BV_MAX_AID | av) ^ BV_XOR;
+  while (tmp > 0n) {
+    bytes[bvIndex] = BV_ALPHABET[Number(tmp % BV_BASE)];
+    tmp /= BV_BASE;
+    bvIndex -= 1;
+  }
+  [bytes[3], bytes[9]] = [bytes[9], bytes[3]];
+  [bytes[4], bytes[7]] = [bytes[7], bytes[4]];
+  return bytes.join('');
 }
 
 /**
@@ -92,8 +104,8 @@ function extractAvid(text: string): string | null {
   const s = String(text || '');
   // 裸 av 号只在「不是 URL」时才认：否则 example.com/av123.mp4 会被误判成 B 站视频
   // 不用 lookbehind（Safari 16.4 以下会解析报错，整个包都加载不了）
-  const bareAv = /:\/\//.test(s) ? null : s.match(/(?:^|[^0-9A-Za-z])av(\d{1,12})(?![0-9A-Za-z])/i);
-  const m = s.match(/\/video\/av(\d{1,12})/i) || s.match(/\baid=(\d{1,12})/i) || bareAv;
+  const bareAv = /:\/\//.test(s) ? null : s.match(/(?:^|[^0-9A-Za-z])av(\d{1,18})(?![0-9A-Za-z])/i);
+  const m = s.match(/\/video\/av(\d{1,18})/i) || s.match(/\baid=(\d{1,18})/i) || bareAv;
   return m ? m[1] : null;
 }
 
@@ -121,8 +133,13 @@ export async function resolveBilibiliShortLink(
      * 还会撞上 B 站对云端出口的 412 风控 —— 线上实测要 9 秒，
      * 前端 7 秒就超时了，表现就是「短链解析失败」。
      */
+    const browserHeaders = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    };
     const head = await fetch(shortUrl, {
       redirect: 'manual',
+      headers: browserHeaders,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const location = head.headers.get('location') || '';
@@ -132,6 +149,7 @@ export async function resolveBilibiliShortLink(
     // 少数短链是 HTML/JS 跳转，没有 Location：退回跟随后再看最终地址
     const res = await fetch(shortUrl, {
       redirect: 'follow',
+      headers: browserHeaders,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const fromUrl = pickFrom(res.url || '');
@@ -187,8 +205,8 @@ export async function fetchVideoMeta(rawUrl: string): Promise<VideoMetaResult> {
     canonicalUrl = `https://www.bilibili.com/video/${bvid}${
       biliPage > 1 ? `?p=${biliPage}` : ''
     }`;
-    // embedUrl 直接复用解析结果（里面已经带上正确的 page=N）
-    embedUrl = parsed.embedUrl;
+    // 使用已解析出的真实 BV 号拼装播放器地址（覆盖旧 av 与 b23.tv 短链）
+    embedUrl = `https://player.bilibili.com/player.html?bvid=${bvid}&page=${biliPage}&high_quality=1&danmaku=0&autoplay=1`;
     // 标题只认两种：分享文案里抠出来的，或者标准的「Bilibili 视频 (BVxxx)」。
     // 绝不能留原始输入 —— 以前会把「看看这个 … 很有意思」整段、甚至裸 av 号原样当标题。
     titleHint = extractShareTitle(input) || `Bilibili 视频 (${bvid})`;

@@ -390,7 +390,7 @@ export function parseVideoUrlServer(rawUrl: string): {
     trimmed.match(/bilibili\.com\/video\/av(\d+)/i) ||
     (/:\/\//.test(trimmed)
       ? null
-      : trimmed.match(/(?:^|[^0-9A-Za-z])av(\d{1,12})(?![0-9A-Za-z])/i));
+      : trimmed.match(/(?:^|[^0-9A-Za-z])av(\d{1,18})(?![0-9A-Za-z])/i));
   if (aidMatch) {
     const aid = aidMatch[1];
     return {

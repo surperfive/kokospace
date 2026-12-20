@@ -1934,6 +1934,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
               ref={isYouTube ? iframeRef : undefined}
               src={iframeSrc}
               title={item.title}
+              referrerPolicy={isBilibili ? 'no-referrer' : undefined}
               onLoad={() => {
                 if (isYouTube) {
                   registerYouTubeListeners();
@@ -1941,7 +1942,7 @@ export const CentralCinemaScreen: React.FC<CentralCinemaScreenProps> = ({
                 }
               }}
               className="w-full h-full border-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
               allowFullScreen
             />
           )}

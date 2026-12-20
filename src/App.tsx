@@ -2187,7 +2187,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('room')}
-                className={`pointer-events-auto classic-top-pill h-[48px] pl-2 pr-3 rounded-full flex items-center gap-2 cursor-pointer text-left hover:brightness-[1.02] transition-transform active:scale-[0.98] ${
+                className={`pointer-events-auto classic-top-pill h-[48px] pl-2 pr-3 rounded-full flex items-center gap-2 cursor-pointer text-left hover:brightness-[1.02] transition-transform active:scale-[0.98] focus:outline-none ${
                   isWideDesktop ? 'max-w-[260px]' : 'max-w-[54%]'
                 }`}
                 title={`${currentMapTheme.name} · ${Math.max(1, players.length)}人在线（点击查看房间成员）`}
@@ -2226,7 +2226,7 @@ export default function App() {
                     playTapSfx();
                     handleToggleUiTheme();
                   }}
-                  className="h-8 px-2 rounded-full text-[#3C66CC] hover:bg-[#EDF4FF] flex items-center gap-1 text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap"
+                  className="h-8 px-2 rounded-full text-[#3C66CC] hover:bg-[#EDF4FF] flex items-center gap-1 text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap focus:outline-none"
                   title="切换为「波普漫绘」界面风格"
                   aria-label="切换界面风格"
                 >
@@ -2242,7 +2242,7 @@ export default function App() {
                   }}
                   className={`${
                     isWideDesktop ? 'flex px-2 gap-1' : 'hidden min-[540px]:flex w-8 justify-center'
-                  } h-8 rounded-full text-[#3C66CC] hover:bg-[#EDF4FF] items-center text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap`}
+                  } h-8 rounded-full text-[#3C66CC] hover:bg-[#EDF4FF] items-center text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap focus:outline-none`}
                   title={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
                   aria-label={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
                 >
@@ -2262,7 +2262,7 @@ export default function App() {
                     playActionSfx();
                     copyInviteLink();
                   }}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors focus:outline-none ${
                     copiedLink
                       ? 'bg-[#E3FBF3] text-[#12966D]'
                       : 'text-[#3C66CC] hover:bg-[#EDF4FF]'
@@ -2280,7 +2280,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openOrToggleSheet('settings')}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition-colors focus:outline-none ${
                     activeSheet === 'settings'
                       ? 'bg-gradient-to-r from-[#4B7BFF] to-[#7C5CFF] text-white'
                       : 'text-[#3C66CC] hover:bg-[#EDF4FF]'

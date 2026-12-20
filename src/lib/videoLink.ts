@@ -54,7 +54,7 @@ export function detectVideoLink(raw: string): DetectedVideoLink | null {
   }
 
   // 裸 av 号只在整条消息就是它时认，避免把闲聊里的「av123」当成视频
-  const av = text.match(/^av(\d{1,12})$/i);
+  const av = text.match(/^av(\d{1,18})$/i);
   if (av) return { url: `https://www.bilibili.com/video/av${av[1]}`, titleHint: '' };
 
   return null;
