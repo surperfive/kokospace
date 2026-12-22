@@ -22,6 +22,7 @@ import {
   UserCog,
   Settings,
   Palette,
+  X,
 } from 'lucide-react';
 import {
   AvatarConfig,
@@ -86,6 +87,7 @@ import {
   ComicThemeSwitchIcon,
   ComicWardrobeIcon,
 } from './components/AnimeHudIcons';
+import { PopStickerIcon, PopStickerShowcase } from './components/PopStickerIcons';
 import {
   getUiThemeMeta,
   loadUiTheme,
@@ -261,6 +263,13 @@ export default function App() {
     return saved === null ? true : saved === '1';
   });
   const [uiTheme, setUiTheme] = useState<UiTheme>(() => loadUiTheme());
+  const [showPopSvgPreview, setShowPopSvgPreview] = useState<boolean>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('svgPreview') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [isWideDesktop, setIsWideDesktop] = useState(false);
   const [rightRailCollapsed, setRightRailCollapsed] = useState(false);
   const [activeChatChannel, setActiveChatChannel] = useState<ChatChannel>('room');
@@ -2042,7 +2051,7 @@ export default function App() {
           {/* =================================================================
               ZONE 1: Top HUD (Switches cleanly between Neo-Pop Anime & Cloud-Candy Glass)
              ================================================================= */}
-          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'anime' && (
+          {hasEnteredRoom && !isTheaterFocused && (uiTheme === 'anime' || uiTheme === 'pop') && (
             <header
               className={`absolute z-30 pointer-events-none flex items-start justify-between gap-2 ${
                 isWideDesktop ? 'top-3 inset-x-4' : 'top-2.5 inset-x-2.5'
@@ -2100,13 +2109,23 @@ export default function App() {
                     playTapSfx();
                     handleToggleUiTheme();
                   }}
-                  className={`${
-                    isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
-                  } anime-top-btn flex items-center justify-center cursor-pointer`}
-                  title="切换为「清新云糖」界面风格"
+                  className={
+                    uiTheme === 'pop'
+                      ? `${
+                          isWideDesktop ? 'w-[46px] h-[46px]' : 'w-[42px] h-[42px]'
+                        } bg-transparent flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95`
+                      : `${
+                          isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
+                        } anime-top-btn flex items-center justify-center cursor-pointer`
+                  }
+                  title={`切换界面风格（当前：${getUiThemeMeta(uiTheme).name}）`}
                   aria-label="切换界面风格"
                 >
-                  <ComicThemeSwitchIcon className="w-[21px] h-[21px]" />
+                  {uiTheme === 'pop' ? (
+                    <PopStickerIcon name="badgePalette" className="w-full h-full" />
+                  ) : (
+                    <ComicThemeSwitchIcon className="w-[21px] h-[21px]" />
+                  )}
                 </button>
 
                 <button
@@ -2115,11 +2134,15 @@ export default function App() {
                     playTapSfx();
                     setIsWideDesktop((v) => !v);
                   }}
-                  className={`${
-                    isWideDesktop
-                      ? 'flex h-[42px] px-2.5 gap-1'
-                      : 'hidden min-[540px]:flex w-[38px] h-[38px] justify-center'
-                  } anime-top-btn text-[11px] font-extrabold items-center cursor-pointer whitespace-nowrap`}
+                  className={
+                    uiTheme === 'pop' && !isWideDesktop
+                      ? 'hidden min-[540px]:flex w-[42px] h-[42px] bg-transparent items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95'
+                      : `${
+                          isWideDesktop
+                            ? 'flex h-[42px] px-2.5 gap-1'
+                            : 'hidden min-[540px]:flex w-[38px] h-[38px] justify-center'
+                        } anime-top-btn text-[11px] font-extrabold items-center cursor-pointer whitespace-nowrap`
+                  }
                   title={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
                   aria-label={isWideDesktop ? '切换回竖屏模式' : '切换为宽屏模式'}
                 >
@@ -2128,6 +2151,8 @@ export default function App() {
                       <Smartphone className="w-4 h-4 stroke-[2.4] shrink-0" />
                       <span>竖屏</span>
                     </>
+                  ) : uiTheme === 'pop' ? (
+                    <PopStickerIcon name="badgeFocus" className="w-full h-full" />
                   ) : (
                     <ComicExpandIcon className="w-[21px] h-[21px]" />
                   )}
@@ -2139,16 +2164,24 @@ export default function App() {
                     playActionSfx();
                     copyInviteLink();
                   }}
-                  className={`${
-                    isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
-                  } flex items-center justify-center cursor-pointer ${
-                    copiedLink ? 'anime-top-btn-active' : 'anime-top-btn'
-                  }`}
+                  className={
+                    uiTheme === 'pop' && !copiedLink
+                      ? `${
+                          isWideDesktop ? 'w-[46px] h-[46px]' : 'w-[42px] h-[42px]'
+                        } bg-transparent flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95`
+                      : `${
+                          isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
+                        } flex items-center justify-center cursor-pointer ${
+                          copiedLink ? 'anime-top-btn-active' : 'anime-top-btn'
+                        }`
+                  }
                   title="复制房间邀请链接"
                   aria-label="邀请好友"
                 >
                   {copiedLink ? (
                     <Check className="w-5 h-5 stroke-[2.8] text-[#15803D]" />
+                  ) : uiTheme === 'pop' ? (
+                    <PopStickerIcon name="shareCircle" className="w-[92%] h-[92%]" />
                   ) : (
                     <ComicShareIcon className="w-[21px] h-[21px]" />
                   )}
@@ -2157,20 +2190,34 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openOrToggleSheet('settings')}
-                  className={`relative ${
-                    isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
-                  } flex items-center justify-center cursor-pointer ${
-                    activeSheet === 'settings' ? 'anime-top-btn-active' : 'anime-top-btn'
-                  }`}
+                  className={
+                    uiTheme === 'pop'
+                      ? `relative ${
+                          isWideDesktop ? 'w-[46px] h-[46px]' : 'w-[42px] h-[42px]'
+                        } bg-transparent flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+                          activeSheet === 'settings' ? 'scale-105 drop-shadow-[0_0_8px_rgba(255,212,38,0.85)]' : ''
+                        }`
+                      : `relative ${
+                          isWideDesktop ? 'w-[42px] h-[42px]' : 'w-[38px] h-[38px]'
+                        } flex items-center justify-center cursor-pointer ${
+                          activeSheet === 'settings' ? 'anime-top-btn-active' : 'anime-top-btn'
+                        }`
+                  }
                   title="游戏设置"
                   aria-label="游戏设置"
                 >
-                  <ComicGearIcon className="w-[22px] h-[22px]" />
-                  {activeSheet !== 'settings' && (
-                    <span
-                      className="pointer-events-none absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF4A5C] border-[1.8px] border-white shadow-xs"
-                      aria-hidden="true"
-                    />
+                  {uiTheme === 'pop' ? (
+                    <PopStickerIcon name="badgeGear" className="w-full h-full" />
+                  ) : (
+                    <>
+                      <ComicGearIcon className="w-[22px] h-[22px]" />
+                      {activeSheet !== 'settings' && (
+                        <span
+                          className="pointer-events-none absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF4A5C] border-[1.8px] border-white shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </>
                   )}
                 </button>
               </div>
@@ -2374,7 +2421,11 @@ export default function App() {
           {hasEnteredRoom && showJoystick && !isTheaterFocused && !isEditingScene && (
             <div
               className={`absolute z-30 ${
-                isWideDesktop ? 'left-5 bottom-4' : 'left-3 bottom-[86px]'
+                isWideDesktop
+                  ? 'left-5 bottom-5'
+                  : uiTheme === 'pop'
+                    ? 'left-3 bottom-[112px]'
+                    : 'left-3 bottom-[86px]'
               }`}
             >
               <MobileJoystick
@@ -2395,7 +2446,11 @@ export default function App() {
           {hasEnteredRoom && !isTheaterFocused && !isEditingScene && (
             <div
               className={`absolute z-30 flex items-end gap-2.5 ${
-                isWideDesktop ? 'right-5 bottom-4' : 'right-3 bottom-[86px]'
+                isWideDesktop
+                  ? 'right-5 bottom-5'
+                  : uiTheme === 'pop'
+                    ? 'right-3 bottom-[128px]'
+                    : 'right-3 bottom-[86px]'
               }`}
             >
               {/* Quiet Frosted Secondary Mini-Orbs (Emoji + Spatial Mic) */}
@@ -2407,13 +2462,23 @@ export default function App() {
                       playTapSfx();
                       setShowEmojiMenu((v) => !v);
                     }}
-                    className={`w-10 h-10 cursor-pointer ${
-                      showEmojiMenu ? 'hud-sub-orb-indigo' : 'hud-sub-orb'
-                    }`}
+                    className={
+                      uiTheme === 'pop'
+                        ? `w-11 h-11 bg-transparent flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+                            showEmojiMenu ? 'scale-105 drop-shadow-[0_0_8px_rgba(76,224,244,0.85)]' : ''
+                          }`
+                        : `w-10 h-10 cursor-pointer ${
+                            showEmojiMenu ? 'hud-sub-orb-indigo' : 'hud-sub-orb'
+                          }`
+                    }
                     title="快捷表情互动"
                     aria-label="快捷表情互动"
                   >
-                    <Smile className="w-[18px] h-[18px] stroke-[2.2]" />
+                    {uiTheme === 'pop' ? (
+                      <PopStickerIcon name="emojiBtn" className="w-full h-full" />
+                    ) : (
+                      <Smile className="w-[18px] h-[18px] stroke-[2.2]" />
+                    )}
                   </button>
 
                   {showEmojiMenu && (
@@ -2450,21 +2515,45 @@ export default function App() {
                     playTapSfx();
                     void toggleMic();
                   }}
-                  className={`w-10 h-10 cursor-pointer relative ${
-                    isMicOn ? 'hud-sub-orb-mint' : 'hud-sub-orb'
-                  }`}
+                  className={
+                    uiTheme === 'pop'
+                      ? `w-11 h-11 bg-transparent flex items-center justify-center cursor-pointer relative transition-transform hover:scale-105 active:scale-95 ${
+                          isMicOn
+                            ? 'drop-shadow-[0_0_8px_rgba(43,203,164,0.85)] opacity-100'
+                            : 'opacity-90'
+                        }`
+                      : `w-10 h-10 cursor-pointer relative ${
+                          isMicOn ? 'hud-sub-orb-mint' : 'hud-sub-orb'
+                        }`
+                  }
                   title={isMicOn ? '关闭麦克风' : '开启空间语音'}
                   aria-label={isMicOn ? '关闭麦克风' : '开启空间语音'}
                 >
-                  {isMicOn ? (
-                    <Mic className="w-[18px] h-[18px] stroke-[2.4]" />
+                  {uiTheme === 'pop' ? (
+                    <>
+                      <PopStickerIcon name="micBtn" className="w-full h-full" />
+                      {!isMicOn && (
+                        <span
+                          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                          aria-hidden="true"
+                        >
+                          <span className="w-7 h-[2.5px] bg-[#FF4A5C] border border-white rounded-full -rotate-45 shadow-xs" />
+                        </span>
+                      )}
+                    </>
                   ) : (
-                    <MicOff className="w-[18px] h-[18px] stroke-[2.2]" />
-                  )}
-                  {isBroadcasting && (
-                    <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#F97A42] border border-white flex items-center justify-center">
-                      <Megaphone className="w-2.5 h-2.5 text-white" />
-                    </span>
+                    <>
+                      {isMicOn ? (
+                        <Mic className="w-[18px] h-[18px] stroke-[2.4]" />
+                      ) : (
+                        <MicOff className="w-[18px] h-[18px] stroke-[2.2]" />
+                      )}
+                      {isBroadcasting && (
+                        <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#F97A42] border border-white flex items-center justify-center">
+                          <Megaphone className="w-2.5 h-2.5 text-white" />
+                        </span>
+                      )}
+                    </>
                   )}
                 </button>
               </div>
@@ -2476,18 +2565,35 @@ export default function App() {
                     {cheerBadgeText}
                   </span>
                 )}
-                <button
-                  type="button"
-                  onClick={handlePrimaryActionOrb}
-                  className={`w-[62px] h-[62px] hud-hero-orb ${contextActionBtnClass} cursor-pointer`}
-                  title={contextAction.label}
-                  aria-label={contextAction.label}
-                >
-                  {renderContextActionIcon()}
-                  <span className="text-[10px] font-extrabold leading-none mt-0.5">
-                    {contextAction.shortLabel}
-                  </span>
-                </button>
+                {uiTheme === 'pop' ? (
+                  <button
+                    type="button"
+                    onClick={handlePrimaryActionOrb}
+                    className="relative w-[84px] h-[68px] bg-transparent flex flex-col items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                    title={contextAction.label}
+                    aria-label={contextAction.label}
+                  >
+                    <PopStickerIcon name="megaphone" className="w-full h-full" />
+                    {contextAction.id !== 'cheer' && (
+                      <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 px-2 py-[1px] rounded-full bg-[#141928] text-[#FFD426] text-[9.5px] font-black border border-white whitespace-nowrap">
+                        {contextAction.shortLabel}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handlePrimaryActionOrb}
+                    className={`w-[62px] h-[62px] hud-hero-orb ${contextActionBtnClass} cursor-pointer`}
+                    title={contextAction.label}
+                    aria-label={contextAction.label}
+                  >
+                    {renderContextActionIcon()}
+                    <span className="text-[10px] font-extrabold leading-none mt-0.5">
+                      {contextAction.shortLabel}
+                    </span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -2495,6 +2601,156 @@ export default function App() {
           {/* =================================================================
               ZONE 4: Bottom Dock (Neo-Pop Dark-Slate vs Classic Cloud-Candy Frosted Capsule)
              ================================================================= */}
+          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'pop' && (
+            <nav
+              aria-label="主功能导航"
+              className={
+                isWideDesktop
+                  ? 'pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 w-[min(480px,calc(100%-240px))] min-w-[330px] z-30 px-2 grid grid-cols-5 items-end justify-items-center gap-1'
+                  : 'pointer-events-none absolute bottom-5 inset-x-1.5 z-30 px-1 grid grid-cols-5 items-end justify-items-center gap-0.5'
+              }
+            >
+              {(
+                [
+                  {
+                    id: 'scene' as const,
+                    label: '地图',
+                    ariaLabel: '地图',
+                    icon: 'navMap' as const,
+                    isHero: false,
+                    iconClass: 'w-[46px] h-[46px] min-[400px]:w-[50px] min-[400px]:h-[50px]',
+                    accent: '#00E5FF',
+                    ribbonAccent: '#FF9A18',
+                    callout: null as string | null,
+                  },
+                  {
+                    id: 'avatar' as const,
+                    label: '换装',
+                    ariaLabel: '换装',
+                    icon: 'navWardrobe' as const,
+                    isHero: false,
+                    iconClass: 'w-[46px] h-[46px] min-[400px]:w-[50px] min-[400px]:h-[50px]',
+                    accent: '#FF9119',
+                    ribbonAccent: '#FF9119',
+                    callout: null as string | null,
+                  },
+                  {
+                    id: 'queue' as const,
+                    label: '点播',
+                    ariaLabel: '点播与 AI 点播',
+                    icon: 'navCinema' as const,
+                    isHero: true,
+                    iconClass: 'w-[66px] h-[62px] min-[400px]:w-[74px] min-[400px]:h-[70px]',
+                    accent: '#78F21D',
+                    ribbonAccent: '#78F21D',
+                    callout:
+                      videoState.queue.length > 0 && activeSheet !== 'queue'
+                        ? `待播 ${videoState.queue.length}`
+                        : null,
+                  },
+                  {
+                    id: 'chat' as const,
+                    label: '聊天',
+                    ariaLabel: '聊天',
+                    icon: 'navChat' as const,
+                    isHero: false,
+                    iconClass: 'w-[46px] h-[46px] min-[400px]:w-[50px] min-[400px]:h-[50px]',
+                    accent: '#FF248C',
+                    ribbonAccent: '#FF248C',
+                    callout:
+                      unreadChatCount > 0 && activeSheet !== 'chat'
+                        ? `新 ${unreadChatCount > 9 ? '9+' : unreadChatCount}`
+                        : null,
+                  },
+                  {
+                    id: 'shop' as const,
+                    label: '商店',
+                    ariaLabel: '商店',
+                    icon: 'navShop' as const,
+                    isHero: false,
+                    iconClass: 'w-[46px] h-[46px] min-[400px]:w-[50px] min-[400px]:h-[50px]',
+                    accent: '#00E5FF',
+                    ribbonAccent: '#94A3B8',
+                    callout:
+                      hasDailyShopReward && activeSheet !== 'shop' ? '有福利' : null,
+                  },
+                ] as const
+              ).map((tab) => {
+                const isActive = activeSheet === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => openOrToggleSheet(tab.id)}
+                    className={`pointer-events-auto group relative flex flex-col items-center cursor-pointer focus:outline-none select-none ${
+                      tab.isHero ? 'z-20 -translate-y-1' : 'z-10'
+                    }`}
+                    aria-label={tab.ariaLabel}
+                    aria-pressed={isActive}
+                  >
+                    {/* Optional speech-bubble callout floating above icon */}
+                    {tab.callout && (
+                      <span
+                        className={`pop-nav-callout absolute left-1/2 -translate-x-1/2 z-20 px-2 py-0.5 rounded-[9px] text-[9.5px] font-black leading-tight whitespace-nowrap pointer-events-none ${
+                          tab.isHero ? '-top-6' : '-top-5'
+                        }`}
+                        style={{ '--callout-accent': tab.accent } as React.CSSProperties}
+                      >
+                        {tab.callout}
+                      </span>
+                    )}
+
+                    {/* Floating Transparent Sticker Icon (no circle background) */}
+                    <span
+                      className={`flex items-end justify-center transition-transform duration-150 ${
+                        isActive
+                          ? '-translate-y-1.5 scale-[1.08] drop-shadow-[0_0_10px_rgba(255,212,38,0.85)]'
+                          : tab.isHero
+                            ? 'drop-shadow-[0_0_10px_rgba(255,214,41,0.6)] group-hover:-translate-y-1.5 group-hover:scale-[1.07] group-active:scale-95'
+                            : 'group-hover:-translate-y-1 group-hover:scale-[1.06] group-active:scale-95'
+                      }`}
+                    >
+                      <PopStickerIcon
+                        name={tab.icon}
+                        className={`${tab.iconClass} drop-shadow-[0_3px_5px_rgba(14,17,24,0.34)]`}
+                      />
+                    </span>
+
+                    {/* Overlapping Skewed Parallelogram Ribbon Label */}
+                    <span
+                      className={`z-10 font-black leading-none ${
+                        tab.isHero
+                          ? `-mt-[10px] min-w-[74px] min-[400px]:min-w-[82px] h-[28px] min-[400px]:h-[30px] px-2.5 text-[15px] min-[400px]:text-[16.5px] pop-nav-ribbon pop-nav-ribbon-hero ${
+                              isActive ? '-translate-y-1 scale-[1.04]' : 'group-hover:-translate-y-0.5'
+                            }`
+                          : `-mt-[7px] min-w-[58px] min-[400px]:min-w-[64px] h-[24px] min-[400px]:h-[26px] px-2.5 text-[12.5px] min-[400px]:text-[13.5px] ${
+                              isActive
+                                ? 'pop-nav-ribbon pop-nav-ribbon-active -translate-y-1'
+                                : 'pop-nav-ribbon group-hover:-translate-y-0.5'
+                            }`
+                      }`}
+                      style={
+                        {
+                          '--ribbon-accent': isActive ? tab.accent : tab.ribbonAccent,
+                        } as React.CSSProperties
+                      }
+                    >
+                      <span
+                        className={`pop-nav-ribbon-text whitespace-nowrap ${
+                          tab.isHero
+                            ? 'tracking-[0.22em] pl-[0.22em]'
+                            : 'tracking-[0.2em] pl-[0.2em]'
+                        }`}
+                      >
+                        {tab.label}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+
           {hasEnteredRoom && !isTheaterFocused && uiTheme === 'anime' && (
             <nav
               aria-label="主功能导航"
@@ -3139,6 +3395,34 @@ export default function App() {
             onTogglePlugin={(pid) => pluginRegistry.toggle(pid)}
             onClose={closeActiveSheet}
           />
+
+          {showPopSvgPreview && (
+            <div
+              className="fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+              onClick={() => setShowPopSvgPreview(false)}
+            >
+              <div
+                className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-slate-200 p-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2 pb-3 mb-2 border-b border-slate-100 sticky top-0 bg-white z-10">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900">贴纸 SVG / PNG 图标对比</h2>
+                    <p className="text-[11px] text-slate-500">共 4 组 18 个高保真矢量 SVG（原 PNG 已完整保留）</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPopSvgPreview(false)}
+                    aria-label="关闭预览"
+                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <PopStickerShowcase className="!p-2" />
+              </div>
+            </div>
+          )}
         </main>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { NPC, npcPoseAt, type NpcPose } from '../lib/npc';
+import type { UiTheme } from '../lib/uiTheme';
 import { drawRig, getRig, poseBones } from '../lib/sipiqiRig';
 import {
   AvatarConfig,
@@ -175,7 +176,7 @@ interface MetaverseCanvasProps {
   canvasControlRef?: React.MutableRefObject<MetaverseCanvasControl | null>;
   onHudContextChange?: (ctx: MetaverseHudContext) => void;
   hideLegacyControls?: boolean;
-  uiTheme?: 'anime' | 'classic';
+  uiTheme?: UiTheme;
 }
 
 export const MetaverseCanvas: React.FC<MetaverseCanvasProps> = ({

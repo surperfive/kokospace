@@ -14,6 +14,7 @@ import {
   ComicSeatIcon,
   ComicSideTicks,
 } from './AnimeHudIcons';
+import { PopStickerIcon } from './PopStickerIcons';
 import {
   DOCK_DRAG_THRESHOLD_PX,
   clampDockPosition,
@@ -311,6 +312,108 @@ export const DraggableToolDock: React.FC<DraggableToolDockProps> = ({
             >
               {item.icon}
               <span className="text-[9.5px] font-bold leading-none">{item.label}</span>
+            </button>
+          ))}
+      </aside>
+    );
+  }
+
+  if (uiTheme === 'pop') {
+    const popTiles = [
+      {
+        id: 'mini',
+        label: '小窗',
+        title: isMiniPlayer ? '关闭跨应用小窗' : '跨应用悬浮小窗',
+        active: isMiniPlayer,
+        onClick: onToggleMini,
+        icon: 'miniWindow' as const,
+      },
+      {
+        id: 'pixel',
+        label: '画板',
+        title: '像素画板',
+        active: isPixelOpen,
+        onClick: onTogglePixel,
+        icon: 'palette' as const,
+      },
+      {
+        id: 'seat',
+        label: '找座',
+        title: '一键寻座入座',
+        active: isSitting,
+        onClick: onFindSeat,
+        icon: 'sofa' as const,
+      },
+      {
+        id: 'docs',
+        label: '插件',
+        title: '社区插件与文档',
+        active: isDocsOpen,
+        onClick: onToggleDocs,
+        icon: 'puzzle' as const,
+      },
+    ];
+
+    return (
+      <aside
+        ref={dockRef}
+        aria-label="快捷工具面板"
+        data-dragging={isDragging ? 'true' : 'false'}
+        data-side={onLeftSide ? 'left' : 'right'}
+        onPointerDown={handlePointerDown}
+        onClickCapture={handleClickCapture}
+        style={
+          pos
+            ? {
+                left: `${pos.x}px`,
+                top: `${pos.y}px`,
+              }
+            : {
+                right: '10px',
+                top: '48%',
+              }
+        }
+        className={`absolute z-[28] flex flex-col items-center gap-1.5 select-none touch-none ${
+          isDragging
+            ? 'cursor-grabbing scale-[1.03]'
+            : 'cursor-grab transition-[left,top,transform] duration-200 ease-out'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          className="w-[34px] h-[34px] bg-transparent flex items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95"
+          title={collapsed ? '展开快捷工具栏（可拖动移动）' : '收起快捷工具栏（可拖动移动）'}
+          aria-label={collapsed ? '展开快捷工具栏' : '收起快捷工具栏'}
+        >
+          <PopStickerIcon
+            name="collapse"
+            className={`w-[32px] h-[32px] ${showRightChevron ? 'scale-x-[-1]' : ''}`}
+          />
+        </button>
+
+        {!collapsed &&
+          popTiles.map((tile) => (
+            <button
+              key={tile.id}
+              type="button"
+              onClick={tile.onClick}
+              aria-pressed={tile.active}
+              title={tile.title}
+              className={`group relative w-[56px] flex flex-col items-center justify-center cursor-pointer transition-transform hover:scale-105 active:scale-95 ${
+                tile.active ? 'scale-105 drop-shadow-[0_0_8px_rgba(255,212,38,0.85)]' : ''
+              }`}
+            >
+              <PopStickerIcon name={tile.icon} className="w-[50px] h-[44px]" />
+              <span
+                className={`-mt-1 px-1.5 py-[1px] rounded-md text-[9.5px] font-black leading-tight border-[1.5px] border-[#141928] ${
+                  tile.active
+                    ? 'bg-[#FFD426] text-[#141928]'
+                    : 'bg-[#141928]/90 text-white'
+                }`}
+              >
+                {tile.label}
+              </span>
             </button>
           ))}
       </aside>

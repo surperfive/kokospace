@@ -654,6 +654,79 @@
     0 12px 26px rgba(18, 28, 56, 0.34);
 }
 
+/* 04B. Floating Sticker Nav Ribbons & Callouts (uiTheme="pop", no bottom bar or circle) */
+.pop-nav-ribbon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #0E1118;
+  color: #FFFFFF;
+  border: 1.8px solid #0E1118;
+  transform: skewX(-12deg) rotate(-1deg);
+  box-shadow:
+    -3.5px 2px 0 var(--ribbon-accent, #FF9119),
+    0 3px 6px rgba(14, 17, 24, 0.36);
+  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
+}
+
+.pop-nav-ribbon-active {
+  background: linear-gradient(96deg, #FF9A18 0%, #FFD926 52%, #FFAE12 100%);
+  color: #FFFFFF;
+  border: 2px solid #0E1118;
+  text-shadow:
+    -1px -1px 0 #0E1118,
+    1px -1px 0 #0E1118,
+    -1px 1px 0 #0E1118,
+    1px 1px 0 #0E1118,
+    0 1.5px 0 #0E1118;
+  box-shadow:
+    -3px 2px 0 var(--ribbon-accent, #00E5FF),
+    0 3.5px 0 #0E1118,
+    0 6px 10px rgba(14, 17, 24, 0.3);
+}
+
+.pop-nav-ribbon-hero {
+  background: linear-gradient(96deg, #FF9912 0%, #FFE033 50%, #FFA80E 100%);
+  color: #FFFFFF;
+  border: 2.2px solid #0E1118;
+  text-shadow:
+    -1.2px -1.2px 0 #0E1118,
+    1.2px -1.2px 0 #0E1118,
+    -1.2px 1.2px 0 #0E1118,
+    1.2px 1.2px 0 #0E1118,
+    0 2px 0 #0E1118;
+  box-shadow:
+    -4px 2.5px 0 #78F21D,
+    0 4px 0 #0E1118,
+    0 8px 16px rgba(255, 168, 14, 0.42);
+}
+
+.pop-nav-ribbon-text {
+  display: inline-block;
+  transform: skewX(12deg);
+}
+
+.pop-nav-callout {
+  background: #0D1119;
+  color: #FFFFFF;
+  border: 2.2px solid var(--callout-accent, #00E5FF);
+  box-shadow: 0 2.5px 0 rgba(13, 17, 25, 0.45);
+}
+
+.pop-nav-callout::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: #0D1119;
+  border-right: 2.2px solid var(--callout-accent, #00E5FF);
+  border-bottom: 2.2px solid var(--callout-accent, #00E5FF);
+  transform: translateX(-50%) rotate(45deg);
+}
+
 .anime-nav-card {
   background: #FFFFFF;
   border: 2px solid #232B42;

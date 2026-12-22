@@ -313,8 +313,12 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
       ? 'left-5 bottom-[120px]'
       : 'left-5 bottom-4'
     : showJoystick
-      ? 'left-3 bottom-[178px]'
-      : 'left-3 bottom-[86px]';
+      ? uiTheme === 'pop'
+        ? 'left-3 bottom-[210px]'
+        : 'left-3 bottom-[178px]'
+      : uiTheme === 'pop'
+        ? 'left-3 bottom-[112px]'
+        : 'left-3 bottom-[86px]';
 
   const positionStyle: React.CSSProperties | undefined = pos
     ? { left: `${pos.x}px`, top: `${pos.y}px` }

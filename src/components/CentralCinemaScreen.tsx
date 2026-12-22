@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 // 只引类型：hls.js 本体压缩后 600KB+，改成用到时再动态 import（见下方 HLS effect）
 import type Hls from 'hls.js';
 import { canUseMseHls } from '../lib/mediaSupport';
+import type { UiTheme } from '../lib/uiTheme';
 import {
   Play,
   Pause,
@@ -124,7 +125,7 @@ interface CentralCinemaScreenProps {
   externalMuted?: boolean;
   onExternalMutedChange?: (muted: boolean) => void;
   activeWidgets: StageWidgetPlugin[];
-  uiTheme?: 'anime' | 'classic';
+  uiTheme?: UiTheme;
   /** 主屏暴露给外层的系统画中画控制句柄（手机跨应用小窗） */
   systemPipControlRef?: React.MutableRefObject<CinemaPipControl | null>;
   /** 系统画中画进入/退出状态回调 */
