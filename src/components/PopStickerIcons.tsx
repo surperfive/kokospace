@@ -175,7 +175,7 @@ export const PopStickerShowcase: React.FC<{ className?: string }> = ({
           ))}
         </div>
         <span className="text-[10.5px] font-semibold text-slate-500">
-          SVG 283KB（gzip 105KB）· 原 PNG 661KB 已保留
+          SVG 252KB（gzip 94KB）· 原 PNG 603KB 已保留
         </span>
       </div>
 

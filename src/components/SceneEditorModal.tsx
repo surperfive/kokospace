@@ -113,7 +113,7 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
       }
     >
       {/* Sticky Segmented Tabs */}
-      <div className="sticky top-0 z-10 px-4 py-2.5 border-b border-[#DCE7FF] bg-[#F2F7FF]">
+      <div className="sticky top-0 z-10 px-4 py-2.5 sheet-subbar">
         <SlidingTabTrack
           ariaLabel="空间装修分类"
           activeId={tab}
@@ -159,10 +159,10 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
                     )}
                   </div>
                   <div className="p-2.5">
-                    <div className={`text-xs font-extrabold truncate ${active ? 'text-white' : 'text-[#1E4FB8]'}`}>
+                    <div className={`text-xs font-extrabold truncate ${active ? 'text-white' : 'hud-ink-strong'}`}>
                       {m.name}
                     </div>
-                    <div className={`text-[10px] mt-0.5 truncate ${active ? 'text-white/90' : 'text-[#6682BF]'}`}>
+                    <div className={`text-[10px] mt-0.5 truncate ${active ? 'text-white/90' : 'hud-ink-muted'}`}>
                       {m.subtitle}
                     </div>
                   </div>
@@ -175,7 +175,7 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
         {tab === 'furniture' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold text-[#5270AE]">选好画笔后点底部按钮即可在地图点选放置</div>
+              <div className="text-xs font-bold hud-ink-muted">选好画笔后点底部按钮即可在地图点选放置</div>
               <button
                 type="button"
                 onClick={() => {
@@ -204,10 +204,10 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
                       active ? 'candy-card-active' : 'candy-card'
                     }`}
                   >
-                    <div className={`text-xs font-extrabold truncate ${active ? 'text-white' : 'text-[#1F4FB6]'}`}>
+                    <div className={`text-xs font-extrabold truncate ${active ? 'text-white' : 'hud-ink-strong'}`}>
                       {b.label}
                     </div>
-                    <div className={`text-[10px] font-medium mt-0.5 ${active ? 'text-white/85' : 'text-[#748EC7]'}`}>
+                    <div className={`text-[10px] font-medium mt-0.5 ${active ? 'text-white/85' : 'hud-ink-muted'}`}>
                       {b.category}
                     </div>
                   </button>
@@ -241,8 +241,8 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
 
             {savedScenes.length === 0 ? (
               <div className="py-10 text-center space-y-1.5 rounded-3xl candy-surface">
-                <div className="text-xs font-extrabold text-[#2557BE]">还没有保存过场景方案</div>
-                <p className="text-[11px] font-medium text-[#708AC4]">布置好家具后可一键存档复用</p>
+                <div className="text-xs font-extrabold hud-ink-strong">还没有保存过场景方案</div>
+                <p className="text-[11px] font-medium hud-ink-muted">布置好家具后可一键存档复用</p>
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -252,8 +252,8 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
                     className="p-3 rounded-2xl candy-card flex items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-extrabold text-[#1E4FB8] truncate">{preset.roomName}</div>
-                      <div className="text-[11px] font-medium text-[#6B86C1] mt-0.5 tabular-nums">
+                      <div className="text-xs font-extrabold hud-ink-strong truncate">{preset.roomName}</div>
+                      <div className="text-[11px] font-medium hud-ink-muted mt-0.5 tabular-nums">
                         {maps.find((m) => m.id === preset.mapId)?.name || preset.mapId} · {preset.furniture.length} 件家具
                       </div>
                     </div>

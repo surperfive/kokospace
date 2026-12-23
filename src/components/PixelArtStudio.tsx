@@ -352,7 +352,7 @@ export const PixelArtStudio: React.FC<PixelArtStudioProps> = ({ open, onClose, o
         <div className="flex flex-col items-center gap-2.5">
           <div className="w-full max-w-[280px] rounded-2xl p-2 candy-surface">
             <div
-              className="relative rounded-xl overflow-hidden border border-[#CFDDFB]"
+              className="relative rounded-xl overflow-hidden border hud-border-subtle"
               style={{
                 width: '100%',
                 aspectRatio: '1 / 1',
@@ -404,7 +404,7 @@ export const PixelArtStudio: React.FC<PixelArtStudioProps> = ({ open, onClose, o
                     changeSize(s);
                   }}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    size === s ? 'candy-tab-active' : 'text-[#4D6EAE]'
+                    size === s ? 'candy-tab-active' : 'hud-inactive-tab'
                   }`}
                 >
                   {s}×{s}
@@ -497,7 +497,7 @@ export const PixelArtStudio: React.FC<PixelArtStudioProps> = ({ open, onClose, o
                 className="absolute inset-0 opacity-0 cursor-pointer"
               />
             </label>
-            <span className="text-[11px] font-mono font-bold text-[#4868AC]">{color}</span>
+            <span className="text-[11px] font-mono font-bold hud-ink-strong">{color}</span>
             <div className="ml-auto candy-tab-track p-0.5 rounded-full flex items-center gap-0.5">
               {(['sweetie', 'pico'] as const).map((p) => (
                 <button
@@ -508,7 +508,7 @@ export const PixelArtStudio: React.FC<PixelArtStudioProps> = ({ open, onClose, o
                     setPaletteName(p);
                   }}
                   className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
-                    paletteName === p ? 'candy-tab-active' : 'text-[#4D6EAE]'
+                    paletteName === p ? 'candy-tab-active' : 'hud-inactive-tab'
                   }`}
                 >
                   {p === 'sweetie' ? 'Sweetie 16' : 'PICO-8'}
@@ -548,7 +548,7 @@ export const PixelArtStudio: React.FC<PixelArtStudioProps> = ({ open, onClose, o
 
         {arts.length > 0 && (
           <div>
-            <div className="text-[11px] font-bold text-[#4868AC] mb-1.5">我的画作（点击继续画）</div>
+            <div className="text-[11px] font-bold hud-ink-strong mb-1.5">我的画作（点击继续画）</div>
             <div className="flex gap-2 flex-wrap">
               {arts.map((a) => (
                 <div key={a.id} className="relative">

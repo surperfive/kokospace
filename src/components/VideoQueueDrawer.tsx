@@ -122,7 +122,7 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
       onClose={onClose}
     >
       {/* Segmented Tabs (4 tabs with smooth spring-sliding pill indicator, anchored at top so switching tabs never jumps vertically) */}
-      <div className="sticky top-0 z-10 px-3.5 py-2.5 border-b border-[#DCE7FF] bg-[#F4F8FF]">
+      <div className="sticky top-0 z-10 px-3.5 py-2.5 sheet-subbar">
         <SlidingTabTrack
           ariaLabel="点播面板切换"
           activeId={tab}
@@ -143,7 +143,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
                 </>
               ),
               activeIndicatorClass: 'hud-dock-item-active',
-              inactiveTextClass: 'text-[#5552D6] hover:text-[#3A35BF]',
+              activeTextClass: 'hud-dock-tab-active-ink',
+              inactiveTextClass: 'hud-inactive-tab',
               buttonClassName: 'font-extrabold',
             },
             {
@@ -162,7 +163,7 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
 
       {/* Quick Enqueue Bar (shown on queue/history/settings; AI tab has its own smart command bar) */}
       {tab !== 'ai' && (
-        <div className="p-3.5 border-b border-[#DCE7FF] bg-[#EDF4FF] space-y-2">
+        <div className="p-3.5 sheet-subbar space-y-2">
           <div className="flex items-center gap-2">
             <input
               type="text"
@@ -198,7 +199,7 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
 
           {urlInput.trim() && (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-bold text-[#5C7AC0] px-1">
+              <div className="text-[11px] font-bold hud-ink-muted px-1">
                 {(() => {
                   const bv = (urlInput.match(/BV[0-9A-Za-z]{10}/) || [])[0];
                   if (bv) return <span className="text-[#189F76]">已识别 B 站视频 {bv}</span>;
@@ -236,8 +237,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
           <div className="space-y-2.5">
             {videoState.queue.length === 0 ? (
               <div className="py-10 text-center space-y-1.5 rounded-3xl candy-surface">
-                <div className="text-sm font-bold text-[#2557BE]">当前队列为空</div>
-                <p className="text-xs font-medium text-[#708AC4]">在上方粘贴视频链接即可立刻全屋开播</p>
+                <div className="text-sm font-bold hud-ink-strong">当前队列为空</div>
+                <p className="text-xs font-medium hud-ink-muted">在上方粘贴视频链接即可立刻全屋开播</p>
               </div>
             ) : (
               videoState.queue.map((item, index) => {
@@ -271,10 +272,10 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className={`text-xs font-extrabold truncate ${isActive ? 'text-white' : 'text-[#1E4FB8]'}`}>
+                      <div className={`text-xs font-extrabold truncate ${isActive ? 'text-white' : 'hud-ink-strong'}`}>
                         {item.title}
                       </div>
-                      <div className={`text-[10px] font-medium mt-0.5 truncate ${isActive ? 'text-white/90' : 'text-[#6A85C0]'}`}>
+                      <div className={`text-[10px] font-medium mt-0.5 truncate ${isActive ? 'text-white/90' : 'hud-ink-muted'}`}>
                         {isActive ? '正在播放' : `第 ${index + 1} 位`} · {item.sourceType.toUpperCase()} · {item.addedBy}
                       </div>
                     </div>
@@ -329,7 +330,7 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
         {tab === 'history' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#6682BF]">本机点播记录 · 点一次即可重播</span>
+              <span className="font-medium hud-ink-muted">本机点播记录 · 点一次即可重播</span>
               {history.length > 0 && (
                 <button
                   type="button"
@@ -343,8 +344,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
 
             {history.length === 0 ? (
               <div className="py-10 text-center space-y-1.5 rounded-3xl candy-surface">
-                <div className="text-sm font-bold text-[#2557BE]">暂无点播记录</div>
-                <p className="text-xs font-medium text-[#708AC4]">你点播过的影片会自动留在这里</p>
+                <div className="text-sm font-bold hud-ink-strong">暂无点播记录</div>
+                <p className="text-xs font-medium hud-ink-muted">你点播过的影片会自动留在这里</p>
               </div>
             ) : (
               history.map((item) => {
@@ -372,8 +373,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-[#1E4FB8] truncate">{item.title}</div>
-                      <div className="text-[10px] font-medium text-[#6B86C1] mt-0.5 truncate">
+                      <div className="text-xs font-bold hud-ink-strong truncate">{item.title}</div>
+                      <div className="text-[10px] font-medium hud-ink-muted mt-0.5 truncate">
                         {item.sourceType.toUpperCase()} · {formatHistoryTime(item.playedAt)}
                       </div>
                     </div>
@@ -410,8 +411,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
         {tab === 'settings' && (
           <div className="space-y-4">
             <div className="p-3.5 rounded-3xl candy-surface">
-              <div className="text-xs font-extrabold text-[#1E50BC] mb-1">快进跳过步长</div>
-              <p className="text-[11px] font-medium text-[#6682BF] mb-2.5">点巨幕快进键时单次跳过秒数</p>
+              <div className="text-xs font-extrabold hud-ink-strong mb-1">快进跳过步长</div>
+              <p className="text-[11px] font-medium hud-ink-muted mb-2.5">点巨幕快进键时单次跳过秒数</p>
               <div className="grid grid-cols-4 gap-2">
                 {SKIP_STEP_OPTIONS.map((sec) => (
                   <button
@@ -432,8 +433,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
             </div>
 
             <div className="p-3.5 rounded-3xl candy-surface">
-              <div className="text-xs font-extrabold text-[#1E50BC] mb-1">自动跳过片尾</div>
-              <p className="text-[11px] font-medium text-[#6682BF] mb-2.5">有下一部时临近片尾自动切歌</p>
+              <div className="text-xs font-extrabold hud-ink-strong mb-1">自动跳过片尾</div>
+              <p className="text-[11px] font-medium hud-ink-muted mb-2.5">有下一部时临近片尾自动切歌</p>
               <div className="grid grid-cols-2 gap-2">
                 {AUTO_SKIP_OUTRO_OPTIONS.map((opt) => (
                   <button
@@ -456,8 +457,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
             {canSkip && (
               <div className="p-3.5 rounded-3xl candy-surface flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-extrabold text-[#1E50BC]">立即切歌</div>
-                  <p className="text-[11px] font-medium text-[#6682BF] mt-0.5">全屋同步切至下一部</p>
+                  <div className="text-xs font-extrabold hud-ink-strong">立即切歌</div>
+                  <p className="text-[11px] font-medium hud-ink-muted mt-0.5">全屋同步切至下一部</p>
                 </div>
                 <button
                   type="button"

@@ -353,7 +353,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
     view === 'setup' ? (
       <div className={`${embedded ? 'space-y-3.5' : 'p-4 space-y-4'}`}>
         <div>
-          <div className="text-xs font-extrabold text-[#1E4CB6] mb-2">选择兼容服务商</div>
+          <div className="text-xs font-extrabold hud-ink-strong mb-2">选择兼容服务商</div>
           <div className="grid grid-cols-2 gap-2">
             {AI_PROVIDERS.map((p) => {
               const active = draftCfg.providerId === p.id;
@@ -380,7 +380,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
                   </div>
                   <div
                     className={`text-[10px] truncate mt-0.5 font-mono ${
-                      active ? 'text-white/85' : 'text-[#708AC2]'
+                      active ? 'text-white/85' : 'hud-ink-muted'
                     }`}
                   >
                     {p.model || '手动填写'}
@@ -393,7 +393,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
 
         <div className="space-y-3">
           <label className="block">
-            <span className="block text-xs font-bold text-[#3D5EA3] mb-1">接口地址 (Base URL)</span>
+            <span className="block text-xs font-bold hud-ink-strong mb-1">接口地址 (Base URL)</span>
             <input
               value={draftCfg.baseUrl}
               onChange={(e) =>
@@ -404,7 +404,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
             />
           </label>
           <label className="block">
-            <span className="block text-xs font-bold text-[#3D5EA3] mb-1">模型名称</span>
+            <span className="block text-xs font-bold hud-ink-strong mb-1">模型名称</span>
             <input
               value={draftCfg.model}
               onChange={(e) => setDraftCfg((p) => ({ ...p, model: e.target.value }))}
@@ -413,7 +413,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
             />
           </label>
           <label className="block">
-            <span className="block text-xs font-bold text-[#3D5EA3] mb-1">API Key</span>
+            <span className="block text-xs font-bold hud-ink-strong mb-1">API Key</span>
             <div className="relative">
               <input
                 type={showKey ? 'text' : 'password'}
@@ -425,7 +425,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowKey((v) => !v)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[#6680B8] cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center hud-ink-muted cursor-pointer"
                 aria-label={showKey ? '隐藏密钥' : '显示密钥'}
               >
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -434,8 +434,8 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
           </label>
         </div>
 
-        <div className="flex items-start gap-2 p-3 rounded-2xl candy-surface text-[11px] text-[#5270AE] leading-relaxed">
-          <KeyRound className="w-4 h-4 text-[#3170E3] mt-0.5 shrink-0" />
+        <div className="flex items-start gap-2 p-3 rounded-2xl candy-surface text-[11px] hud-ink-muted leading-relaxed">
+          <KeyRound className="w-4 h-4 hud-ink-strong mt-0.5 shrink-0" />
           <span>密钥仅保存在本机浏览器，服务端不落盘、不记录日志。</span>
         </div>
       </div>
@@ -460,10 +460,10 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-extrabold text-[#1D449B] truncate">
+              <div className="text-xs font-extrabold hud-ink-strong truncate">
                 {roomContext.currentTitle}
               </div>
-              <div className="text-[11px] font-mono text-[#6680B8] mt-0.5 tabular-nums">
+              <div className="text-[11px] font-mono hud-ink-muted mt-0.5 tabular-nums">
                 {roomContext.isPlaying ? '播放中' : '已暂停'} · {formatClock(roomContext.elapsedSec)}
                 {durationSec ? ` / ${formatClock(durationSec)}` : ''} · 队列 {videoState.queue.length}
               </div>
@@ -516,7 +516,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
 
         {!cfg.apiKey && (
           <div className="p-3 rounded-2xl candy-surface flex items-center justify-between gap-2.5">
-            <span className="text-[11px] font-semibold text-[#4666AA] leading-snug">
+            <span className="text-[11px] font-semibold hud-ink-muted leading-snug">
               配置 API Key 后可用自然语言指挥点播与控片
             </span>
             <button
@@ -537,7 +537,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
         <div ref={listRef} className="space-y-3">
           {log.length === 0 ? (
             <div className="space-y-2">
-              <div className="text-[11px] font-bold text-[#6E89C2] px-1">快捷 AI 点播指令</div>
+              <div className="text-[11px] font-bold hud-ink-muted px-1">快捷 AI 点播指令</div>
               <div className="grid grid-cols-2 gap-2">
                 {QUICK_COMMANDS.map((item) => (
                   <button
@@ -553,7 +553,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
                         void submit(item.prompt);
                       }
                     }}
-                    className="candy-card px-3 py-2.5 rounded-2xl text-left text-xs font-bold text-[#1D449B] cursor-pointer disabled:opacity-50"
+                    className="candy-card px-3 py-2.5 rounded-2xl text-left text-xs font-bold hud-ink-strong cursor-pointer disabled:opacity-50"
                   >
                     {item.label}
                   </button>
@@ -569,7 +569,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
                       <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-gradient-to-r from-[#2C7EFF] via-[#6B62EC] to-[#B45CD9] text-white px-3.5 py-2 text-xs font-medium leading-relaxed">
                         {l.text}
                       </div>
-                      <span className="text-[10px] text-[#7A94C8] font-mono tabular-nums">
+                      <span className="text-[10px] hud-ink-muted font-mono tabular-nums">
                         {l.timeLabel}
                       </span>
                     </div>
@@ -579,13 +579,13 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
                   return (
                     <div
                       key={l.id}
-                      className="candy-card flex items-center justify-between gap-2 px-3 py-2 rounded-2xl text-xs text-[#2552AC]"
+                      className="candy-card flex items-center justify-between gap-2 px-3 py-2 rounded-2xl text-xs hud-ink-strong"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {actionIcon(l.actionKind)}
                         <span className="font-semibold truncate">{l.text}</span>
                       </div>
-                      <span className="text-[10px] text-[#7A94C8] font-mono shrink-0">
+                      <span className="text-[10px] hud-ink-muted font-mono shrink-0">
                         {l.timeLabel}
                       </span>
                     </div>
@@ -616,16 +616,16 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
                 }
                 return (
                   <div key={l.id} className="flex flex-col items-start gap-0.5">
-                    <div className="max-w-[88%] rounded-2xl rounded-bl-sm candy-surface text-[#1D449B] px-3.5 py-2 text-xs font-medium leading-relaxed">
+                    <div className="max-w-[88%] rounded-2xl rounded-bl-sm candy-surface hud-ink-strong px-3.5 py-2 text-xs font-medium leading-relaxed">
                       {l.text}
                     </div>
-                    <span className="text-[10px] text-[#7A94C8] font-mono">导演 · {l.timeLabel}</span>
+                    <span className="text-[10px] hud-ink-muted font-mono">导演 · {l.timeLabel}</span>
                   </div>
                 );
               })}
               {busy && (
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full candy-surface text-xs font-semibold text-[#2E62C8]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2783FF]" />
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full candy-surface text-xs font-semibold hud-ink-strong">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin hud-ink-strong" />
                   <span>解析指令中…</span>
                 </div>
               )}
@@ -644,8 +644,8 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
               <Bot className="w-3.5 h-3.5 text-white" />
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[#1E4CB6] leading-tight">AI 影院导演</div>
-              <div className="text-[10px] text-[#6B85BE] truncate">
+              <div className="text-xs font-extrabold hud-ink-strong leading-tight">AI 影院导演</div>
+              <div className="text-[10px] hud-ink-muted truncate">
                 {cfg.apiKey
                   ? `${activeProvider?.name || '自定义模型'} · ${cfg.model}`
                   : '快捷控片 / 大模型自然语言点播'}
@@ -657,7 +657,7 @@ export const AiDirectorModal: React.FC<AiDirectorModalProps> = ({
 
         {bodyContent}
 
-        <div className="pt-2 border-t border-[#DCE7FF]">{footerContent}</div>
+        <div className="pt-2 border-t hud-border-subtle">{footerContent}</div>
       </div>
     );
   }

@@ -76,12 +76,12 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
         <div className="rounded-3xl candy-surface p-3.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-2xl bg-white border border-[#DCE7FF] text-[#2866DE] flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-2xl hud-icon-chip flex items-center justify-center shrink-0">
                 <Palette className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-xs font-extrabold text-[#1E4CB6]">界面外观风格</div>
-                <div className="text-[11px] text-[#6481BE]">支持三套完整 UI 随时一键切换</div>
+                <div className="text-xs font-extrabold hud-ink-strong">界面外观风格</div>
+                <div className="text-[11px] hud-ink-muted">支持三套完整 UI 随时一键切换</div>
               </div>
             </div>
           </div>
@@ -137,20 +137,20 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
                   <div className="flex items-center justify-between gap-1">
                     <span
                       className={`text-[11px] font-extrabold leading-tight truncate ${
-                        selected ? 'text-white' : 'text-[#1E4CB6]'
+                        selected ? 'text-white' : 'hud-ink-strong'
                       }`}
                     >
                       {theme.name}
                     </span>
                     {selected && (
-                      <span className="w-3.5 h-3.5 rounded-full bg-white text-[#2563EB] flex items-center justify-center shrink-0">
+                      <span className="w-3.5 h-3.5 rounded-full bg-white text-[#0E1118] flex items-center justify-center shrink-0">
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </span>
                     )}
                   </div>
                   <div
                     className={`text-[9.5px] leading-snug mt-0.5 line-clamp-2 ${
-                      selected ? 'text-white/90' : 'text-[#6481BE]'
+                      selected ? 'text-white/90' : 'hud-ink-muted'
                     }`}
                   >
                     {theme.shortName}
@@ -166,22 +166,22 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
               playTapSfx();
               setShowSvgPreview(true);
             }}
-            className="w-full rounded-2xl border border-[#DCE7FF] bg-white hover:bg-[#F5F8FF] active:scale-[0.99] px-3 py-2 flex items-center justify-between text-left transition-all cursor-pointer"
+            className="w-full rounded-2xl hud-preview-trigger active:scale-[0.99] px-3 py-2 flex items-center justify-between text-left transition-all cursor-pointer"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-6 h-6 rounded-lg bg-[#FFF4D6] text-[#D97706] flex items-center justify-center shrink-0">
                 <Sparkles className="w-3.5 h-3.5" />
               </span>
               <div className="min-w-0">
-                <div className="text-[11.5px] font-extrabold text-[#1E4CB6] truncate">
+                <div className="text-[11.5px] font-extrabold hud-ink-strong truncate">
                   预览贴纸 SVG / PNG 对比（18 个）
                 </div>
-                <div className="text-[10px] text-[#6481BE] truncate">
+                <div className="text-[10px] hud-ink-muted truncate">
                   高保真矢量 SVG 已启用，原 PNG 完整保留
                 </div>
               </div>
             </div>
-            <span className="text-[10.5px] font-bold text-[#2563EB] shrink-0">查看</span>
+            <span className="text-[10.5px] font-bold hud-preview-action shrink-0">查看</span>
           </button>
         </div>
 
@@ -217,12 +217,12 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
         <div className="rounded-3xl candy-surface p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-white border border-[#DCE7FF] text-[#2866DE] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-2xl hud-icon-chip flex items-center justify-center shrink-0">
                 <Volume2 className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#1E4CB6]">按键与互动音效</div>
-                <div className="text-[11px] text-[#6481BE] truncate">点击、弹幕欢呼与坐下提示音</div>
+                <div className="text-xs font-extrabold hud-ink-strong">按键与互动音效</div>
+                <div className="text-[11px] hud-ink-muted truncate">点击、弹幕欢呼与坐下提示音</div>
               </div>
             </div>
             <CandyToggle
@@ -237,16 +237,16 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
             />
           </div>
 
-          <div className="h-px bg-[#DDE7FC]" />
+          <div className="h-px hud-divider" />
 
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-white border border-[#DCE7FF] text-[#2866DE] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-2xl hud-icon-chip flex items-center justify-center shrink-0">
                 <Gamepad2 className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#1E4CB6]">左下虚拟摇杆</div>
-                <div className="text-[11px] text-[#6481BE] truncate">单手拇指拖动行走（同时支持点地走）</div>
+                <div className="text-xs font-extrabold hud-ink-strong">左下虚拟摇杆</div>
+                <div className="text-[11px] hud-ink-muted truncate">单手拇指拖动行走（同时支持点地走）</div>
               </div>
             </div>
             <CandyToggle
@@ -260,16 +260,16 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
             />
           </div>
 
-          <div className="h-px bg-[#DDE7FC]" />
+          <div className="h-px hud-divider" />
 
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-white border border-[#DCE7FF] text-[#2866DE] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-2xl hud-icon-chip flex items-center justify-center shrink-0">
                 <MessageSquareText className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#1E4CB6]">左下实时聊天流</div>
-                <div className="text-[11px] text-[#6481BE] truncate">在画面左下角显示最新 3 条消息</div>
+                <div className="text-xs font-extrabold hud-ink-strong">左下实时聊天流</div>
+                <div className="text-[11px] hud-ink-muted truncate">在画面左下角显示最新 3 条消息</div>
               </div>
             </div>
             <CandyToggle
@@ -283,16 +283,16 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
             />
           </div>
 
-          <div className="h-px bg-[#DDE7FC]" />
+          <div className="h-px hud-divider" />
 
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-2xl bg-white border border-[#DCE7FF] text-[#E66A2C] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-2xl hud-icon-chip-warm flex items-center justify-center shrink-0">
                 <Megaphone className="w-4.5 h-4.5" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#1E4CB6]">舞台全员广播</div>
-                <div className="text-[11px] text-[#6481BE] truncate">
+                <div className="text-xs font-extrabold hud-ink-strong">舞台全员广播</div>
+                <div className="text-[11px] hud-ink-muted truncate">
                   {inStageZone ? '当前在舞台区 · 可全场听见' : '开启后房间所有人都能听见你的语音'}
                 </div>
               </div>
@@ -312,8 +312,8 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
         {/* Camera Zoom Stepper */}
         <div className="rounded-3xl candy-surface p-3.5 space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-[#1E4CB6]">画面缩放视角</span>
-            <span className="px-2.5 py-0.5 rounded-full bg-white text-[#2358C6] font-mono text-xs font-extrabold tabular-nums border border-[#D4E2FF]">
+            <span className="text-xs font-extrabold hud-ink-strong">画面缩放视角</span>
+            <span className="px-2.5 py-0.5 rounded-full hud-value-badge font-mono text-xs font-extrabold tabular-nums">
               {Math.round(zoom * 100)}%
             </span>
           </div>
@@ -357,14 +357,14 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
         {/* Desktop Screen Ratio Switch */}
         <div className="hidden sm:flex items-center justify-between gap-3 rounded-3xl candy-surface p-3.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-white border border-[#DCE7FF] text-[#2866DE] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-2xl hud-icon-chip flex items-center justify-center shrink-0">
               {isWideDesktop ? <Maximize2 className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[#1E4CB6]">
+              <div className="text-xs font-extrabold hud-ink-strong">
                 {isWideDesktop ? '当前：桌面宽屏模式' : '当前：竖屏手游画幅'}
               </div>
-              <div className="text-[11px] text-[#6481BE]">可在竖屏手游与宽屏影院间随时切换</div>
+              <div className="text-[11px] hud-ink-muted">可在竖屏手游与宽屏影院间随时切换</div>
             </div>
           </div>
           <button
@@ -380,7 +380,7 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
         </div>
 
         {/* Controls Quick Guide */}
-        <div className="px-2 pt-1 text-[11px] font-medium text-[#6B86C2] text-center">
+        <div className="px-2 pt-1 text-[11px] font-medium hud-quick-guide text-center">
           点地自动行走 · 摇杆 / WASD 移动 · E 落座 · F 举起 · 滚轮缩放
         </div>
       </div>

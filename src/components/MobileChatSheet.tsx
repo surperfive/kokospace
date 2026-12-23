@@ -142,8 +142,8 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
               disabled={!chatInput.trim()}
               className={`h-11 w-11 rounded-full flex items-center justify-center shrink-0 transition-all ${
                 chatInput.trim()
-                  ? `${CHANNEL_SEND_BTN_CLASS[activeChannel]} text-white cursor-pointer hover:brightness-105 active:scale-95`
-                  : 'bg-[#DCE7FC] text-[#8FA8DC] cursor-not-allowed'
+                  ? `${CHANNEL_SEND_BTN_CLASS[activeChannel]} cursor-pointer hover:brightness-105 active:scale-95`
+                  : 'hud-chat-send-disabled cursor-not-allowed'
               }`}
               aria-label="发送"
               title="发送"
@@ -171,12 +171,12 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
     >
       <div className="flex flex-col min-h-full">
         {/* Sticky Channel Switcher + Optional DM Target Strip */}
-        <div className="sticky top-0 z-10 px-4 pt-3 pb-2.5 bg-[#F6F9FF]/96 border-b border-[#E3ECFD] space-y-2">
+        <div className="sticky top-0 z-10 px-4 pt-3 pb-2.5 sheet-subbar space-y-2">
           <SlidingTabTrack
             ariaLabel="空间聊天频道"
             activeId={activeChannel}
             onChange={onChangeChannel}
-            trackClassName="rounded-2xl bg-[#E6EFFF] shadow-[inset_0_1px_2px_rgba(32,64,148,0.08)]"
+            trackClassName="rounded-2xl candy-tab-track"
             indicatorRadiusClass="rounded-xl"
             buttonBaseClassName="h-8 text-[11.5px] font-extrabold"
             items={CHAT_CHANNELS.map((ch) => {
@@ -190,7 +190,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                     : ch.id === 'global'
                       ? 'hud-chat-tab-global'
                       : 'hud-chat-tab-dm',
-                inactiveTextClass: 'text-[#4B68AD] hover:text-[#234EA8]',
+                inactiveTextClass: 'hud-inactive-tab',
                 content: (
                   <>
                     <span>{ch.fullLabel}</span>
@@ -224,7 +224,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                     className={`h-7 pl-1 pr-2.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 transition-all ${
                       selected
                         ? 'hud-chat-tab-dm'
-                        : 'bg-white text-[#7C4D8C] border border-[#ECCCE3] hover:bg-[#FFF5FB]'
+                        : 'hud-dm-chip-inactive'
                     }`}
                   >
                     <ChatAvatarBadge
@@ -249,8 +249,8 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
           className="flex-1 px-3.5 py-2.5 space-y-2.5 text-xs"
         >
           {messages.length === 0 && (
-            <div className="py-10 px-6 text-center rounded-3xl candy-surface text-[#6B85BE] font-semibold flex flex-col items-center gap-2">
-              <div className="w-10 h-10 rounded-full bg-[#E5EEFF] text-[#4B7BFF] flex items-center justify-center">
+            <div className="py-10 px-6 text-center rounded-3xl candy-surface hud-ink-muted font-semibold flex flex-col items-center gap-2">
+              <div className="w-10 h-10 rounded-full hud-icon-chip flex items-center justify-center">
                 <MessageCircle className="w-5 h-5" />
               </div>
               <p className="text-[12px] leading-relaxed">{channelMeta.emptyHint}</p>
@@ -267,14 +267,14 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                 <React.Fragment key={msg.id}>
                   {showDivider && timeLabel && (
                     <div className="flex justify-center">
-                      <span className="px-2 py-0.5 rounded-full bg-[#E6EEFF]/80 text-[#728CC2] text-[9.5px] font-bold tabular-nums">
+                      <span className="px-2 py-0.5 rounded-full hud-chat-time-pill text-[9.5px] font-bold tabular-nums">
                         {timeLabel}
                       </span>
                     </div>
                   )}
                   <div className="flex justify-center px-2">
-                    <div className="game-chat-sys-pill inline-flex items-start gap-1.5 max-w-[90%] px-3 py-1 text-[10.5px] font-semibold leading-snug text-[#4C6AB0] text-center">
-                      <Sparkles className="w-3 h-3 text-[#5F86F6] shrink-0 mt-0.5" />
+                    <div className="game-chat-sys-pill inline-flex items-start gap-1.5 max-w-[90%] px-3 py-1 text-[10.5px] font-semibold leading-snug hud-chat-sys-ink text-center">
+                      <Sparkles className="w-3 h-3 text-[#FF8A10] shrink-0 mt-0.5" />
                       <span className="[overflow-wrap:anywhere]">{msg.text}</span>
                     </div>
                   </div>
@@ -296,7 +296,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
               <React.Fragment key={msg.id}>
                 {showDivider && timeLabel && (
                   <div className="flex justify-center">
-                    <span className="px-2 py-0.5 rounded-full bg-[#E6EEFF]/80 text-[#728CC2] text-[9.5px] font-bold tabular-nums">
+                    <span className="px-2 py-0.5 rounded-full hud-chat-time-pill text-[9.5px] font-bold tabular-nums">
                       {timeLabel}
                     </span>
                   </div>
@@ -338,8 +338,8 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                           ch === 'dm'
                             ? 'text-[#B93B7E]'
                             : isMine
-                              ? 'text-[#2D5AD8]'
-                              : 'text-[#31559E]'
+                              ? 'hud-chat-sender-me'
+                              : 'hud-chat-sender-peer'
                         }`}
                       >
                         {ch === 'dm'
@@ -372,7 +372,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                         </span>
                       )}
                       {timeLabel && (
-                        <span className="text-[9px] font-semibold text-[#8CA3D2] tabular-nums">
+                        <span className="text-[9px] font-semibold hud-ink-muted tabular-nums">
                           {timeLabel}
                         </span>
                       )}
@@ -384,7 +384,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
                       className={`relative max-w-full px-2.5 py-1.5 text-[11.5px] font-medium leading-[1.4] [overflow-wrap:anywhere] ${
                         isMine
                           ? `${CHANNEL_MY_BUBBLE_CLASS[ch]} rounded-[14px] rounded-tr-[4px] text-white`
-                          : `${CHANNEL_PEER_BUBBLE_CLASS[ch]} rounded-[14px] rounded-tl-[4px] text-[#1D3570]`
+                          : `${CHANNEL_PEER_BUBBLE_CLASS[ch]} rounded-[14px] rounded-tl-[4px] hud-chat-peer-ink`
                       }`}
                     >
                       {msg.text}

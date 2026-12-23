@@ -71,8 +71,8 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         className={`relative z-10 w-full max-w-[520px] mx-auto ${HEIGHT_CLASSES[height]} flex flex-col rounded-t-[28px] candy-sheet animate-sheet-up overflow-hidden`}
       >
         {/* Top Grabber Handle */}
-        <div className="shrink-0 flex justify-center pt-2.5 pb-1 bg-gradient-to-b from-[#EAF2FF] to-[#EFF5FF]">
-          <div className="w-11 h-1.5 rounded-full bg-[#B9CCF5]" />
+        <div className="shrink-0 flex justify-center pt-2.5 pb-1 sheet-grabber-wrap">
+          <div className="w-11 h-1.5 rounded-full sheet-grabber-bar" />
         </div>
 
         {/* Sheet Header */}
@@ -87,11 +87,11 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
               </div>
             )}
             <div className="min-w-0">
-              <h2 className="font-display font-extrabold text-[15px] leading-tight text-[#1E47A3] truncate">
+              <h2 className="font-display font-extrabold text-[15px] leading-tight sheet-title-ink truncate">
                 {title}
               </h2>
               {subtitle && (
-                <p className="text-[11px] font-semibold text-[#6680B8] truncate mt-0.5">
+                <p className="text-[11px] font-semibold sheet-subtitle-ink truncate mt-0.5">
                   {subtitle}
                 </p>
               )}
@@ -113,13 +113,13 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         </div>
 
         {/* Scrollable Sheet Content */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#F6F9FF]">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain sheet-body-bg">
           {children}
         </div>
 
         {/* Optional Sticky Footer */}
         {footer && (
-          <div className="shrink-0 px-4 py-3 bg-[#EFF5FF] border-t border-[#DCE7FC]">
+          <div className="shrink-0 px-4 py-3 sheet-footer-bar">
             {footer}
           </div>
         )}

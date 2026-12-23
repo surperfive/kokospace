@@ -233,7 +233,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
         />
         {isInitialLobby && (
           <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-mono font-extrabold text-[#6F8EC9]">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-mono font-extrabold hud-ink-muted">
               #
             </span>
             <input
@@ -298,7 +298,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
 
           <div className="p-3 rounded-2xl candy-surface space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">肤色</span>
+              <span className="text-[11px] font-bold hud-ink-strong shrink-0">肤色</span>
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 {SKIN_PALETTE.map((c) => (
                   <button
@@ -320,7 +320,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
               </div>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">发色</span>
+              <span className="text-[11px] font-bold hud-ink-strong shrink-0">发色</span>
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 {HAIR_PALETTE.map((c) => (
                   <button
@@ -342,7 +342,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
               </div>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">衣色</span>
+              <span className="text-[11px] font-bold hud-ink-strong shrink-0">衣色</span>
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
                 {OUTFIT_PALETTE.map((c) => (
                   <button
@@ -430,7 +430,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
       {activeTab === 'outfit' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl candy-surface">
-            <span className="text-[11px] font-bold text-[#2E5FC4] shrink-0">配色</span>
+            <span className="text-[11px] font-bold hud-ink-strong shrink-0">配色</span>
             <div className="flex items-center gap-1.5 flex-wrap justify-end">
               {OUTFIT_PALETTE.map((c) => (
                 <button
@@ -481,7 +481,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
           </div>
 
           <div className="p-2.5 rounded-2xl candy-surface">
-            <div className="text-[10px] font-bold text-[#4D6DB5] mb-1.5">自定义 PNG 替换图层</div>
+            <div className="text-[10px] font-bold hud-ink-muted mb-1.5">自定义 PNG 替换图层</div>
             <div className="grid grid-cols-3 gap-1.5">
               {CUSTOM_LAYER_SLOTS.map((slot) => {
                 const hasCustom = Boolean(avatar.customLayers?.[slot.key]);
@@ -544,10 +544,10 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
               />
             </svg>
             <div>
-              <h1 className="font-display text-lg font-extrabold tracking-tight text-[#1A49B2] leading-none">
+              <h1 className="font-display text-lg font-extrabold tracking-tight hud-ink-strong leading-none">
                 KokoSpace
               </h1>
-              <p className="text-[11px] font-bold text-[#5274BE] mt-0.5">Q 版多人共看影院</p>
+              <p className="text-[11px] font-bold hud-ink-muted mt-0.5">Q 版多人共看影院</p>
             </div>
           </div>
 
@@ -617,7 +617,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4">
             {wardrobeBody}
           </div>
-          <div className="px-4 py-3 pb-safe border-t border-[#DFEAFF] bg-[#EDF4FF] shrink-0">
+          <div className="px-4 py-3 pb-safe sheet-footer-bar shrink-0">
             <button
               type="button"
               data-start="true"

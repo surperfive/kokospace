@@ -74,11 +74,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       onClose={onClose}
       headerRight={
         <div
-          className="h-9 px-3 rounded-full bg-gradient-to-r from-[#FFF4D1] to-[#FFE7A3] border border-white shadow-[0_3px_10px_rgba(245,158,11,0.22)] flex items-center gap-1.5"
+          className="h-9 px-3 rounded-full hud-coin-badge flex items-center gap-1.5"
           title="星光币余额"
         >
-          <Coins className="w-4 h-4 text-[#D97706] stroke-[2.4]" />
-          <span className="text-xs font-extrabold text-[#92400E] tabular-nums">
+          <Coins className="w-4 h-4 stroke-[2.4]" />
+          <span className="text-xs font-extrabold tabular-nums">
             {shopState.coins}
           </span>
         </div>
@@ -86,16 +86,16 @@ export const ShopModal: React.FC<ShopModalProps> = ({
     >
       {/* Daily Check-in Bonus Strip */}
       <div className="px-3.5 pt-3 pb-2">
-        <div className="rounded-2xl p-3 bg-gradient-to-r from-[#EEF4FF] via-[#F2EEFF] to-[#FFF2F8] border border-white shadow-[0_4px_14px_rgba(79,86,216,0.1)] flex items-center justify-between gap-2.5">
+        <div className="rounded-2xl p-3 hud-promo-strip flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#4B7BFF] to-[#8B5CF6] text-white flex items-center justify-center shrink-0 shadow-[0_4px_10px_rgba(99,102,241,0.32)]">
+            <span className="w-9 h-9 rounded-2xl hud-promo-icon flex items-center justify-center shrink-0">
               <Gift className="w-4.5 h-4.5 stroke-[2.2]" />
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[#1E47A3] truncate">
+              <div className="text-xs font-extrabold hud-ink-strong truncate">
                 每日观影签到礼
               </div>
-              <div className="text-[11px] font-medium text-[#647EB8] truncate">
+              <div className="text-[11px] font-medium hud-ink-muted truncate">
                 领取 +{DAILY_CHECKIN_REWARD} 星光币，点播或欢呼也能攒币
               </div>
             </div>
@@ -110,7 +110,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             className={`h-9 px-3.5 rounded-full text-[11px] font-extrabold shrink-0 whitespace-nowrap transition-all ${
               canClaimToday
                 ? 'hud-dock-item-active cursor-pointer'
-                : 'bg-white/80 text-[#7B92C4] cursor-default'
+                : 'hud-shop-claimed cursor-default'
             }`}
           >
             {canClaimToday ? `领 +${DAILY_CHECKIN_REWARD}` : '今日已签'}
@@ -119,12 +119,13 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       </div>
 
       {/* Category Segmented Tabs */}
-      <div className="sticky top-0 z-10 px-3.5 py-2 border-b border-[#DCE7FF] bg-[#F4F8FF]">
+      <div className="sticky top-0 z-10 px-3.5 py-2 sheet-subbar">
         <SlidingTabTrack
           ariaLabel="商店分类切换"
           activeId={category}
           onChange={setCategory}
           indicatorClassName="hud-dock-item-active"
+          activeTextClassName="hud-dock-tab-active-ink"
           buttonBaseClassName="py-2 text-xs font-bold"
           items={CATEGORY_TABS.map((t) => ({
             id: t.id,
@@ -148,7 +149,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             >
               <div>
                 {/* Preview Stage */}
-                <div className="relative h-24 rounded-2xl bg-gradient-to-b from-[#EDF4FF] to-[#F7F5FF] border border-white/80 flex items-center justify-center overflow-hidden">
+                <div className="relative h-24 rounded-2xl hud-shop-stage flex items-center justify-center overflow-hidden">
                   <span
                     className={`absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-[9px] font-extrabold ${rarity.cls}`}
                   >
@@ -178,8 +179,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({
 
                 {/* Title & Subtitle */}
                 <div className="mt-2 px-0.5">
-                  <div className="text-xs font-extrabold text-[#1D449B] truncate">{item.name}</div>
-                  <div className="text-[10px] font-medium text-[#6C85BC] mt-0.5 line-clamp-1">
+                  <div className="text-xs font-extrabold hud-ink-strong truncate">{item.name}</div>
+                  <div className="text-[10px] font-medium hud-ink-muted mt-0.5 line-clamp-1">
                     {item.subtitle}
                   </div>
                 </div>
@@ -197,7 +198,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   className={`w-full h-9 rounded-full text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer transition-all ${
                     affordable
                       ? 'candy-btn-start'
-                      : 'bg-[#E8EFFD] text-[#7D94C5]'
+                      : 'hud-btn-disabled'
                   }`}
                 >
                   <Coins className="w-3.5 h-3.5 shrink-0" />

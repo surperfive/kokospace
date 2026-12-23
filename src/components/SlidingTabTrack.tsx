@@ -7,6 +7,8 @@ export interface SlidingTabItem<T extends string> {
   content: React.ReactNode;
   /** Optional per-tab indicator style (e.g., purple AI pill or channel-colored chat pill) */
   activeIndicatorClass?: string;
+  /** Optional active text color class */
+  activeTextClass?: string;
   /** Optional inactive text color class */
   inactiveTextClass?: string;
   /** Extra classes applied to this specific tab button */
@@ -23,6 +25,8 @@ interface SlidingTabTrackProps<T extends string> {
   trackClassName?: string;
   /** Default active sliding pill classes */
   indicatorClassName?: string;
+  /** Default active tab text classes */
+  activeTextClassName?: string;
   /** Pill radius class matching track (default: rounded-full) */
   indicatorRadiusClass?: string;
   /** Padding inside track in px (default: 4 for p-1, 2 for p-0.5) */
@@ -40,6 +44,7 @@ export function SlidingTabTrack<T extends string>({
   ariaLabel,
   trackClassName = 'candy-tab-track rounded-full',
   indicatorClassName = 'candy-tab-active',
+  activeTextClassName = 'text-white [text-shadow:0_1px_0_rgba(18,72,152,0.24)]',
   indicatorRadiusClass = 'rounded-full',
   padPx = 4,
   buttonBaseClassName = 'py-2 text-[11px] font-bold',
@@ -78,7 +83,8 @@ export function SlidingTabTrack<T extends string>({
 
       {items.map((item) => {
         const isActive = item.id === activeId;
-        const inactiveCls = item.inactiveTextClass ?? 'text-[#3968C6] hover:text-[#1D48BA]';
+        const activeCls = item.activeTextClass ?? activeTextClassName;
+        const inactiveCls = item.inactiveTextClass ?? 'hud-inactive-tab';
         return (
           <button
             key={item.id}
@@ -91,9 +97,7 @@ export function SlidingTabTrack<T extends string>({
               onChange(item.id);
             }}
             className={`relative z-10 ${indicatorRadiusClass} flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors duration-200 ${buttonBaseClassName} ${
-              isActive
-                ? 'text-white [text-shadow:0_1px_0_rgba(18,72,152,0.24)]'
-                : inactiveCls
+              isActive ? activeCls : inactiveCls
             } ${item.buttonClassName ?? ''}`}
           >
             {item.content}
