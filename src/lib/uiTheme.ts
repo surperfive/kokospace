@@ -1,4 +1,4 @@
-export type UiTheme = 'anime' | 'classic' | 'pop';
+export type UiTheme = 'classic' | 'pop';
 
 export const UI_THEME_STORAGE_KEY = 'koko_ui_theme';
 
@@ -21,13 +21,6 @@ export const UI_THEMES: readonly UiThemeMeta[] = [
     swatches: ['#4B7BFF', '#7C5CFF', '#2BCBA4'],
   },
   {
-    id: 'anime',
-    name: '波普漫绘',
-    shortName: '漫绘风',
-    tagline: '粗描边漫画卡片 · 亮黄斜切点播 · 深色底栏',
-    swatches: ['#232B42', '#FFD426', '#4BA3FF'],
-  },
-  {
     id: 'pop',
     name: '贴纸波普',
     shortName: '贴纸风',
@@ -37,7 +30,7 @@ export const UI_THEMES: readonly UiThemeMeta[] = [
 ] as const;
 
 export function normalizeUiTheme(value: unknown): UiTheme {
-  if (value === 'anime' || value === 'pop' || value === 'classic') return value;
+  if (value === 'pop' || value === 'classic') return value;
   return 'classic';
 }
 
@@ -58,9 +51,7 @@ export function saveUiTheme(theme: UiTheme): void {
 }
 
 export function toggleUiTheme(current: UiTheme): UiTheme {
-  if (current === 'classic') return 'anime';
-  if (current === 'anime') return 'pop';
-  return 'classic';
+  return current === 'classic' ? 'pop' : 'classic';
 }
 
 export function getUiThemeMeta(theme: UiTheme): UiThemeMeta {

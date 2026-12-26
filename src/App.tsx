@@ -2051,103 +2051,48 @@ export default function App() {
           {/* =================================================================
               ZONE 1: Top HUD (Switches cleanly between Neo-Pop Anime & Cloud-Candy Glass)
              ================================================================= */}
-          {hasEnteredRoom && !isTheaterFocused && (uiTheme === 'anime' || uiTheme === 'pop') && (
+          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'pop' && (
             <header
               className={`absolute z-30 pointer-events-none flex items-start justify-between gap-2 ${
                 isWideDesktop ? 'top-3 inset-x-4' : 'top-2.5 inset-x-2.5'
               }`}
             >
-              {/* Left: Crisp Profile Card (Dedicated Pop-Sticker Cut-Paper card in 'pop', Neo-Pop Anime in 'anime') */}
+              {/* Left: Crisp Neo-Pop Anime Profile Card */}
               <button
                 type="button"
                 onClick={() => openOrToggleSheet('room')}
-                className={`pointer-events-auto h-[58px] pl-1.5 pr-2.5 flex items-center gap-2 cursor-pointer text-left ${
-                  uiTheme === 'pop' ? 'pop-profile-card' : 'anime-profile-card'
-                } ${isWideDesktop ? 'w-[244px]' : 'w-[202px] max-w-[55%]'}`}
+                className={`pointer-events-auto anime-profile-card h-[58px] pl-1.5 pr-2.5 flex items-center gap-2 cursor-pointer text-left ${
+                  isWideDesktop ? 'w-[244px]' : 'w-[202px] max-w-[55%]'
+                }`}
                 title={`${currentMapTheme.name} · ${Math.max(1, players.length)}人在线（点击查看房间成员）`}
                 aria-label={`${playerName} Lv.${socialLevel} ${currentMapTheme.name} ${Math.max(1, players.length)}人在线`}
               >
-                <div
-                  className={
-                    uiTheme === 'pop'
-                      ? 'rounded-[11px] ring-[1.5px] ring-[#FFE924] shrink-0'
-                      : 'shrink-0'
-                  }
-                >
-                  <AnimeProfileAvatar avatar={avatar} name={playerName} />
-                </div>
+                <AnimeProfileAvatar avatar={avatar} name={playerName} />
                 <div className="min-w-0 flex-1 flex flex-col justify-center gap-[3px]">
                   <div className="flex items-center justify-between gap-1.5 min-w-0">
-                    <span
-                      className={`font-display font-black leading-none truncate ${
-                        uiTheme === 'pop'
-                          ? 'text-[13.5px] text-[#0E1118] tracking-tight'
-                          : 'text-[13px] text-[#1E263B]'
-                      }`}
-                    >
+                    <span className="font-display text-[13px] font-black leading-none text-[#1E263B] truncate">
                       {playerName}
                     </span>
-                    {uiTheme === 'pop' ? (
-                      <span
-                        className="w-[20px] h-[20px] rounded-[7px] bg-[#0E1118] border-[1.5px] border-[#0E1118] flex items-center justify-center shrink-0"
-                        style={{ boxShadow: '1.5px 1.5px 0 #FFE924' }}
-                        aria-hidden="true"
-                      >
-                        <svg viewBox="0 0 16 16" className="w-[12px] h-[12px]" fill="none">
-                          <path
-                            d="M8 1.4 L10.2 5.8 L14.6 8 L10.2 10.2 L8 14.6 L5.8 10.2 L1.4 8 L5.8 5.8 Z"
-                            fill="#22D3EE"
-                          />
-                          <circle cx="8" cy="8" r="1.7" fill="#FFFFFF" />
-                        </svg>
-                      </span>
-                    ) : (
-                      <ComicDiamondEmblem className="w-[18px] h-[18px] shrink-0" />
-                    )}
+                    <ComicDiamondEmblem className="w-[18px] h-[18px] shrink-0" />
                   </div>
                   <div className="flex items-center gap-1 leading-none min-w-0">
-                    <span
-                      className={`text-[10.5px] tabular-nums shrink-0 ${
-                        uiTheme === 'pop'
-                          ? 'font-black text-[#0E1118]'
-                          : 'font-extrabold text-[#2B364F]'
-                      }`}
-                    >
+                    <span className="text-[10.5px] font-extrabold text-[#2B364F] tabular-nums shrink-0">
                       Lv.{socialLevel}
                     </span>
-                    <span
-                      className={`text-[9.5px] font-bold ${
-                        uiTheme === 'pop' ? 'text-[#9CA3AF]' : 'text-[#7A8BAE]'
-                      }`}
-                      aria-hidden="true"
-                    >
+                    <span className="text-[9.5px] font-bold text-[#7A8BAE]" aria-hidden="true">
                       ·
                     </span>
-                    <span
-                      className={`text-[9.5px] truncate ${
-                        uiTheme === 'pop'
-                          ? 'font-bold text-[#4B5563]'
-                          : 'font-bold text-[#607399]'
-                      }`}
-                    >
+                    <span className="text-[9.5px] font-bold text-[#607399] truncate">
                       {manuallyDisconnected ? '已离线' : `${Math.max(1, players.length)}人在线`}
                     </span>
                   </div>
-                  {/* Progress Bar (striped electric gold on obsidian track in 'pop') */}
+                  {/* Progress Bar */}
                   <div
-                    className={`w-full rounded-full overflow-hidden mt-[1px] ${
-                      uiTheme === 'pop'
-                        ? 'h-[8.5px] bg-[#141928] border-[1.8px] border-[#0E1118]'
-                        : 'h-[8px] bg-[#414D66] border-[1.5px] border-[#232B42]'
-                    }`}
+                    className="w-full h-[8px] rounded-full bg-[#414D66] border-[1.5px] border-[#232B42] overflow-hidden mt-[1px]"
                     aria-hidden="true"
                   >
                     <div
-                      className={`h-full rounded-full transition-[width] duration-300 ${
-                        uiTheme === 'pop'
-                          ? 'pop-xp-bar-fill'
-                          : 'bg-gradient-to-r from-[#FFE54D] via-[#FFD124] to-[#FFB314]'
-                      }`}
+                      className="h-full rounded-full bg-gradient-to-r from-[#FFE54D] via-[#FFD124] to-[#FFB314] transition-[width] duration-300"
                       style={{ width: `${socialXpPct}%` }}
                     />
                   </div>
@@ -2703,10 +2648,7 @@ export default function App() {
                     iconOffset: 'translate-x-[3.5px]',
                     accent: '#78F21D',
                     ribbonAccent: '#78F21D',
-                    callout:
-                      videoState.queue.length > 0 && activeSheet !== 'queue'
-                        ? `待播 ${videoState.queue.length}`
-                        : null,
+                    callout: null,
                   },
                   {
                     id: 'chat' as const,
@@ -2718,10 +2660,7 @@ export default function App() {
                     iconOffset: 'translate-x-[2.5px]',
                     accent: '#FF248C',
                     ribbonAccent: '#FF248C',
-                    callout:
-                      unreadChatCount > 0 && activeSheet !== 'chat'
-                        ? `新 ${unreadChatCount > 9 ? '9+' : unreadChatCount}`
-                        : null,
+                    callout: null,
                   },
                   {
                     id: 'shop' as const,
@@ -2733,12 +2672,21 @@ export default function App() {
                     iconOffset: 'translate-x-[2.5px]',
                     accent: '#00E5FF',
                     ribbonAccent: '#22D3EE',
-                    callout:
-                      hasDailyShopReward && activeSheet !== 'shop' ? '有福利' : null,
+                    callout: null,
                   },
                 ] as const
-              ).map((tab) => {
+              ).map((tab, tabIdx) => {
                 const isActive = activeSheet === tab.id;
+                const breathDelay =
+                  tabIdx === 0
+                    ? '0s'
+                    : tabIdx === 1
+                      ? '-1.1s'
+                      : tabIdx === 2
+                        ? '-0.4s'
+                        : tabIdx === 3
+                          ? '-2.2s'
+                          : '-3.3s';
                 return (
                   <button
                     key={tab.id}
@@ -2768,14 +2716,21 @@ export default function App() {
                         isActive
                           ? '-translate-y-1.5 scale-[1.08] drop-shadow-[0_0_10px_rgba(255,212,38,0.85)]'
                           : tab.isHero
-                            ? 'drop-shadow-[0_0_10px_rgba(255,214,41,0.6)] group-hover:-translate-y-1.5 group-hover:scale-[1.07] group-active:scale-95'
+                            ? 'group-hover:-translate-y-1.5 group-hover:scale-[1.07] group-active:scale-95'
                             : 'group-hover:-translate-y-1 group-hover:scale-[1.06] group-active:scale-95'
                       }`}
                     >
-                      <PopStickerIcon
-                        name={tab.icon}
-                        className={`${tab.iconClass} ${tab.iconOffset} object-bottom drop-shadow-[0_3px_5px_rgba(14,17,24,0.34)]`}
-                      />
+                      <span
+                        className={`flex items-end justify-center ${
+                          tab.isHero ? 'pop-nav-icon-breathe-hero' : 'pop-nav-icon-breathe'
+                        }`}
+                        style={{ animationDelay: breathDelay }}
+                      >
+                        <PopStickerIcon
+                          name={tab.icon}
+                          className={`${tab.iconClass} ${tab.iconOffset} object-bottom drop-shadow-[0_3px_5px_rgba(14,17,24,0.34)]`}
+                        />
+                      </span>
                     </span>
 
                     {/* Misaligned Dual-Layer Ribbon Label (all 5 flush on same bottom baseline, zero overlap on text) */}
@@ -2812,153 +2767,6 @@ export default function App() {
                   </button>
                 );
               })}
-            </nav>
-          )}
-
-          {hasEnteredRoom && !isTheaterFocused && uiTheme === 'anime' && (
-            <nav
-              aria-label="主功能导航"
-              className={
-                isWideDesktop
-                  ? 'absolute bottom-3 left-1/2 -translate-x-1/2 w-[min(476px,calc(100%-240px))] min-w-[330px] z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1.5'
-                  : 'absolute bottom-2 inset-x-2 z-30 anime-bottom-dock rounded-[22px] px-2 pt-1.5 pb-1.5 grid grid-cols-5 items-end gap-1.5'
-              }
-            >
-              {/* Tab 1: 地图 (Scene / Maps) */}
-              <button
-                type="button"
-                onClick={() => openOrToggleSheet('scene')}
-                className="group flex flex-col items-center cursor-pointer focus:outline-none"
-                aria-label="地图"
-              >
-                <span
-                  className={`w-full h-[38px] -mt-2 flex items-center justify-center ${
-                    activeSheet === 'scene' ? 'anime-nav-card-active' : 'anime-nav-card'
-                  }`}
-                >
-                  <ComicMapIcon className="w-[34px] h-[30px] -mt-1.5" />
-                </span>
-                <span
-                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
-                    activeSheet === 'scene' ? 'text-[#FFD83B]' : 'text-white'
-                  }`}
-                >
-                  地图
-                </span>
-              </button>
-
-              {/* Tab 2: 换装 (Avatar / Wardrobe) */}
-              <button
-                type="button"
-                onClick={() => openOrToggleSheet('avatar')}
-                className="group flex flex-col items-center cursor-pointer focus:outline-none"
-                aria-label="换装"
-              >
-                <span
-                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
-                    activeSheet === 'avatar' ? 'anime-nav-card-active' : 'anime-nav-card'
-                  }`}
-                >
-                  <ComicWardrobeIcon className="w-[34px] h-[30px] -mt-1" />
-                </span>
-                <span
-                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
-                    activeSheet === 'avatar' ? 'text-[#FFD83B]' : 'text-white'
-                  }`}
-                >
-                  换装
-                </span>
-              </button>
-
-              {/* Tab 3: 点播 (Video Queue & AI Director) */}
-              <button
-                type="button"
-                onClick={() => openOrToggleSheet('queue')}
-                className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
-                aria-label="点播与 AI 点播"
-              >
-                <span
-                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
-                    activeSheet === 'queue' ? 'anime-nav-card-active' : 'anime-nav-card'
-                  }`}
-                >
-                  <ComicClapperboardIcon className="w-[34px] h-[30px] -mt-0.5" />
-                  {videoState.queue.length > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF4A5C] text-white text-[9px] font-extrabold tabular-nums border-[2px] border-white flex items-center justify-center shadow-xs">
-                      {videoState.queue.length}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
-                    activeSheet === 'queue' ? 'text-[#FFD83B]' : 'text-white'
-                  }`}
-                >
-                  点播
-                </span>
-              </button>
-
-              {/* Tab 4: 聊天 (Chat) */}
-              <button
-                type="button"
-                onClick={() => openOrToggleSheet('chat')}
-                className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
-                aria-label="聊天"
-              >
-                <span
-                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
-                    activeSheet === 'chat' ? 'anime-nav-card-active' : 'anime-nav-card'
-                  }`}
-                >
-                  <ComicChatBubbleIcon className="w-[34px] h-[30px]" />
-                  {unreadChatCount > 0 ? (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#FF4A5C] text-white text-[9px] font-extrabold tabular-nums border-[2px] border-white flex items-center justify-center shadow-xs">
-                      {unreadChatCount > 9 ? '9+' : unreadChatCount}
-                    </span>
-                  ) : (
-                    <span
-                      className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF4A5C] border-[1.8px] border-white shadow-xs"
-                      aria-hidden="true"
-                    />
-                  )}
-                </span>
-                <span
-                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
-                    activeSheet === 'chat' ? 'text-[#FFD83B]' : 'text-white'
-                  }`}
-                >
-                  聊天
-                </span>
-              </button>
-
-              {/* Tab 5: 商店 (Shop) */}
-              <button
-                type="button"
-                onClick={() => openOrToggleSheet('shop')}
-                className="group relative flex flex-col items-center cursor-pointer focus:outline-none"
-                aria-label="商店"
-              >
-                <span
-                  className={`relative w-full h-[38px] -mt-2 flex items-center justify-center ${
-                    activeSheet === 'shop' ? 'anime-nav-card-active' : 'anime-nav-card'
-                  }`}
-                >
-                  <ComicShopIcon className="w-[34px] h-[30px]" />
-                  {hasDailyShopReward && activeSheet !== 'shop' && (
-                    <span
-                      className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#FF4A5C] border-[1.8px] border-white shadow-xs"
-                      aria-hidden="true"
-                    />
-                  )}
-                </span>
-                <span
-                  className={`mt-1 text-[10.5px] font-extrabold leading-none tracking-tight ${
-                    activeSheet === 'shop' ? 'text-[#FFD83B]' : 'text-white'
-                  }`}
-                >
-                  商店
-                </span>
-              </button>
             </nav>
           )}
 
@@ -3197,8 +3005,8 @@ export default function App() {
             >
               <div className="p-4 space-y-3">
                 <div className="p-3 rounded-2xl candy-surface flex items-center justify-between text-xs">
-                  <span className="font-bold hud-ink-muted">空间语音状态</span>
-                  <span className={isBroadcasting ? 'text-[#E8662B] font-extrabold' : 'hud-ink-strong font-bold'}>
+                  <span className="font-bold text-[#3D64BC]">空间语音状态</span>
+                  <span className={isBroadcasting ? 'text-[#E8662B] font-extrabold' : 'text-[#1F50BA] font-bold'}>
                     {isBroadcasting
                       ? '舞台全员广播中'
                       : inStageZone
@@ -3209,7 +3017,7 @@ export default function App() {
 
                 {/* Online Partners Roster */}
                 <div className="space-y-1.5">
-                  <div className="text-xs font-extrabold hud-ink-strong px-1">
+                  <div className="text-xs font-extrabold text-[#1E4CB6] px-1">
                     房间在线伙伴 ({Math.max(1, players.length)})
                   </div>
                   <div className="space-y-1.5 max-h-36 overflow-y-auto">
@@ -3234,16 +3042,16 @@ export default function App() {
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className="w-7 h-7 rounded-full hud-avatar-ring shadow-xs shrink-0 flex items-center justify-center text-white text-[11px] font-extrabold"
+                              className="w-7 h-7 rounded-full border-2 border-white shadow-xs shrink-0 flex items-center justify-center text-white text-[11px] font-extrabold"
                               style={{ backgroundColor: p.avatar?.hairColor || '#4B82F6' }}
                             >
                               {p.name.slice(0, 1)}
                             </span>
                             <div className="min-w-0">
-                              <div className="text-xs font-extrabold hud-ink-strong truncate">
+                              <div className="text-xs font-extrabold text-[#1F4FB6] truncate">
                                 {p.name} {isMe ? '(我)' : ''}
                               </div>
-                              <div className="text-[10px] font-semibold hud-ink-muted">
+                              <div className="text-[10px] font-semibold text-[#617DBB]">
                                 {p.isSitting ? '正在沙发观影' : '空间漫步中'}
                               </div>
                             </div>
@@ -3269,7 +3077,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-extrabold hud-ink-strong px-1">联机传输模式</div>
+                  <div className="text-xs font-extrabold text-[#1E4CB6] px-1">联机传输模式</div>
                   {(
                     [
                       {
@@ -3310,16 +3118,16 @@ export default function App() {
                       >
                         <span
                           className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full border-2 flex items-center justify-center ${
-                            active ? 'hud-radio-active-ring' : 'hud-radio-inactive-ring'
+                            active ? 'border-white bg-white' : 'border-[#9AB5EC] bg-white'
                           }`}
                         >
-                          {active && <span className="w-1.5 h-1.5 rounded-full hud-radio-active-dot" />}
+                          {active && <span className="w-1.5 h-1.5 rounded-full bg-[#249EE0]" />}
                         </span>
                         <span className="min-w-0">
-                          <span className={`block text-xs font-extrabold ${active ? 'text-white' : 'hud-ink-strong'}`}>
+                          <span className={`block text-xs font-extrabold ${active ? 'text-white' : 'text-[#1F4FB6]'}`}>
                             {opt.title}
                           </span>
-                          <span className={`block text-[11px] mt-0.5 ${active ? 'text-white/90' : 'hud-ink-muted'}`}>
+                          <span className={`block text-[11px] mt-0.5 ${active ? 'text-white/90' : 'text-[#617DBB]'}`}>
                             {opt.desc}
                           </span>
                         </span>
