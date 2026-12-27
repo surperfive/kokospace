@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check, X } from 'lucide-react';
+import { useActiveUiTheme } from '../lib/popTheme';
 
 interface CandyToggleProps {
   checked: boolean;
@@ -13,6 +14,7 @@ interface CandyToggleProps {
  * Glossy Cloud-Candy 3D Pill Toggle Switch matched directly to the
  * Music (Off: rose-lavender track + white knob with red X) &
  * Sound (On: sky-mint track + white knob with mint checkmark) reference controls.
+ * In `pop` theme, adapts automatically to crisp ink-outlined comic-sticker style.
  */
 export const CandyToggle: React.FC<CandyToggleProps> = ({
   checked,
@@ -21,7 +23,57 @@ export const CandyToggle: React.FC<CandyToggleProps> = ({
   ariaLabel,
   size = 'md',
 }) => {
+  const uiTheme = useActiveUiTheme();
+  const isPop = uiTheme === 'pop';
   const isSm = size === 'sm';
+
+  if (isPop) {
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={ariaLabel || label}
+        onClick={onChange}
+        className="inline-flex items-center gap-2.5 group cursor-pointer select-none shrink-0"
+      >
+        {label && (
+          <span className="font-display font-black text-xs text-[#111622] tracking-tight whitespace-nowrap">
+            {label}
+          </span>
+        )}
+        <span
+          className={`relative inline-flex items-center rounded-full border-[2px] border-[#111622] transition-colors duration-200 ${
+            isSm ? 'w-[50px] h-[28px]' : 'w-[60px] h-[32px]'
+          } ${
+            checked
+              ? 'bg-[#73EC20] shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_2.5px_0_#111622]'
+              : 'bg-[#E9EDF3] shadow-[inset_0_2px_0_rgba(17,22,34,0.08),0_2.5px_0_#111622]'
+          }`}
+        >
+          <span
+            className={`flex items-center justify-center rounded-full bg-white border-[2px] border-[#111622] transition-transform duration-200 ease-out shadow-[0_1.5px_0_rgba(17,22,34,0.2)] ${
+              isSm ? 'w-[22px] h-[22px]' : 'w-[26px] h-[26px]'
+            }`}
+            style={{
+              transform: checked
+                ? isSm
+                  ? 'translateX(23px)'
+                  : 'translateX(29px)'
+                : 'translateX(1px)',
+            }}
+          >
+            {checked ? (
+              <Check className={`${isSm ? 'w-3 h-3' : 'w-3.5 h-3.5'} text-[#111622] stroke-[3.5]`} />
+            ) : (
+              <X className={`${isSm ? 'w-3 h-3' : 'w-3.5 h-3.5'} text-[#526071] stroke-[3.2]`} />
+            )}
+          </span>
+        </span>
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"

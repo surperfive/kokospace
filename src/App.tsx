@@ -2276,11 +2276,11 @@ export default function App() {
                     handleToggleUiTheme();
                   }}
                   className="h-8 px-2 rounded-full text-[#3C66CC] hover:bg-[#EDF4FF] flex items-center gap-1 text-[11px] font-extrabold cursor-pointer transition-colors whitespace-nowrap focus:outline-none"
-                  title="切换为「波普漫绘」界面风格"
+                  title="切换为「贴纸波普」界面风格"
                   aria-label="切换界面风格"
                 >
                   <Palette className="w-4 h-4 stroke-[2.3] shrink-0" />
-                  {isWideDesktop && <span>漫绘风</span>}
+                  {isWideDesktop && <span>贴纸风</span>}
                 </button>
 
                 <button

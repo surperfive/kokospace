@@ -1648,3 +1648,366 @@
     animation: none;
   }
 }
+
+/* ============================================================================
+ * Neo-Pop Comic-Sticker Sheet System (matched 1:1 to reference image)
+ * Applies strictly inside [data-ui-theme="pop"] .pop-sheet-shell so all modals
+ * share the exact stepped crest, emerald-lime halftone tabs, neon yellow CTA,
+ * lime-lip white buttons, obsidian active card, and hot-pink Skip pill.
+ * ============================================================================ */
+
+[data-ui-theme="pop"] .pop-sheet-close-btn {
+  background: #FFFFFF;
+  border: 2.6px solid #111622;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 -2px 0 #E8ECF2,
+    0 3px 0 #111622;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease, box-shadow 120ms ease;
+}
+[data-ui-theme="pop"] .pop-sheet-close-btn:hover {
+  background: #F4F6F9;
+  transform: translateY(-1px);
+}
+[data-ui-theme="pop"] .pop-sheet-close-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #111622;
+}
+
+/* Dark Forest-Emerald Outer Bezel Tab Track */
+[data-ui-theme="pop"] .pop-tab-track {
+  background: linear-gradient(180deg, #112C15 0%, #0B1E0E 100%);
+  border: 2.2px solid #111622;
+  box-shadow:
+    inset 0 0 0 1.5px #225428,
+    0 2.5px 0 rgba(17, 22, 34, 0.22);
+}
+
+/* White Pill URL / Command Input */
+[data-ui-theme="pop"] .pop-enqueue-input {
+  background: #FFFFFF;
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow: inset 0 2px 0 rgba(17, 22, 34, 0.05);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+[data-ui-theme="pop"] .pop-enqueue-input::placeholder {
+  color: #7D8898;
+}
+[data-ui-theme="pop"] .pop-enqueue-input:focus {
+  outline: none;
+  border-color: #111622;
+  box-shadow:
+    inset 0 1px 0 rgba(17, 22, 34, 0.04),
+    0 0 0 3px rgba(120, 237, 32, 0.36);
+}
+
+/* Vivid Neon Lemon-Yellow Primary CTA with Lime-Green 3D Bottom Lip */
+[data-ui-theme="pop"] .pop-btn-yellow {
+  background: linear-gradient(180deg, #FFF136 0%, #FFE000 100%);
+  color: #111622;
+  border: 2.2px solid #111622;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -3px 0 #70E620,
+    0 3px 0 #111622;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 120ms ease, box-shadow 120ms ease;
+}
+[data-ui-theme="pop"] .pop-btn-yellow:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+[data-ui-theme="pop"] .pop-btn-yellow:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 #70E620,
+    0 1px 0 #111622;
+}
+
+/* White Pill Action Button with Vivid Lime-Green Lip ("播放" / "重播") */
+[data-ui-theme="pop"] .pop-btn-play {
+  background: #FFFFFF;
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 -2.5px 0 #6EE522,
+    0 2.5px 0 #111622;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease, box-shadow 120ms ease;
+}
+[data-ui-theme="pop"] .pop-btn-play:hover:not(:disabled) {
+  background: #F6FFEF;
+  transform: translateY(-1px);
+}
+[data-ui-theme="pop"] .pop-btn-play:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 -1.5px 0 #6EE522,
+    0 1px 0 #111622;
+}
+
+/* Crisp White Squircle Icon Button ("🗑" / "×") */
+[data-ui-theme="pop"] .pop-btn-trash {
+  background: #FFFFFF;
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 -2px 0 #EAEFF5,
+    0 2.5px 0 #111622;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease, box-shadow 120ms ease;
+}
+[data-ui-theme="pop"] .pop-btn-trash:hover:not(:disabled) {
+  background: #FFF1F4;
+  color: #D91A58;
+  transform: translateY(-1px);
+}
+[data-ui-theme="pop"] .pop-btn-trash:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #111622;
+}
+
+/* Vivid Hot-Pink / Magenta Skip Pill ("跳过") */
+[data-ui-theme="pop"] .pop-btn-skip-pink {
+  background: linear-gradient(180deg, #FF44A0 0%, #F2157D 100%);
+  color: #FFFFFF;
+  border: 1.8px solid #111622;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.38),
+    0 3px 0 #820B43,
+    0 4px 10px rgba(242, 21, 125, 0.35);
+  text-shadow: 0 1px 0 rgba(120, 8, 56, 0.42);
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), filter 120ms ease, box-shadow 120ms ease;
+}
+[data-ui-theme="pop"] .pop-btn-skip-pink:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+[data-ui-theme="pop"] .pop-btn-skip-pink:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.25),
+    0 1px 0 #820B43;
+}
+
+/* Inactive White Comic Queue Card */
+[data-ui-theme="pop"] .pop-queue-card {
+  background: #FFFFFF;
+  border: 2px solid #111622;
+  box-shadow: 0 2.5px 0 rgba(17, 22, 34, 0.16);
+}
+
+/* Active Obsidian Charcoal Comic Queue Card with Neon Lime Outer Rim */
+[data-ui-theme="pop"] .pop-queue-card-active {
+  background: linear-gradient(105deg, #10151C 0%, #15211A 65%, #121B15 100%);
+  border: 2.5px solid #D8FA24;
+  box-shadow:
+    0 0 0 2px #111622,
+    0 3.5px 0 #111622,
+    0 6px 14px rgba(17, 22, 34, 0.22);
+}
+
+/* ============================================================================
+ * Shared Pop-Sheet Overrides for All Other Similar Modals/Sheets
+ * (ShopModal, MobileSettingsSheet, MobileChatSheet, SceneEditorModal,
+ *  AvatarEditorModal, DeveloperDocsModal, PixelArtStudio, AiDirectorModal, Room)
+ * ============================================================================ */
+[data-ui-theme="pop"] .pop-sheet-shell .candy-surface {
+  background: #F6F8FB;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    0 2.5px 0 rgba(17, 22, 34, 0.12);
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-card {
+  background: #FFFFFF;
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow: 0 2.5px 0 rgba(17, 22, 34, 0.16);
+}
+[data-ui-theme="pop"] .pop-sheet-shell .candy-card:hover:not(:disabled) {
+  border-color: #111622;
+  background: #FBFFF6;
+  box-shadow:
+    inset 0 -2px 0 #8AF238,
+    0 3px 0 rgba(17, 22, 34, 0.22);
+  transform: translateY(-1px);
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-card-active {
+  background: linear-gradient(125deg, #131B20 0%, #192E1C 100%);
+  color: #FFFFFF;
+  border: 2.2px solid #C8FA24;
+  box-shadow:
+    0 0 0 1.8px #111622,
+    0 3px 0 #111622;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-btn-start {
+  background: linear-gradient(180deg, #FFF136 0%, #FFE000 100%);
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -2.5px 0 #70E620,
+    0 3px 0 #111622;
+  text-shadow: none;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .candy-btn-start:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 -1.5px 0 #70E620,
+    0 1px 0 #111622;
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-btn-next {
+  background: linear-gradient(180deg, #FFF136 0%, #FFD600 100%);
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.62),
+    0 3px 0 #111622;
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-btn-warm {
+  background: linear-gradient(180deg, #FF44A0 0%, #F2157D 100%);
+  color: #FFFFFF;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    0 3px 0 #820B43;
+  text-shadow: 0 1px 0 rgba(120, 8, 56, 0.4);
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-btn-mint {
+  background: linear-gradient(180deg, #8FF638 0%, #58D616 100%);
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    0 3px 0 #111622;
+  text-shadow: none;
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-btn-soft {
+  background: #FFFFFF;
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 -2px 0 #6EE522,
+    0 2.5px 0 #111622;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .candy-btn-soft:hover:not(:disabled) {
+  background: #F6FFEF;
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-icon-btn {
+  background: #FFFFFF;
+  color: #111622;
+  border: 2px solid #111622;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 -2px 0 #EAEFF5,
+    0 2.5px 0 #111622;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .candy-icon-btn:hover:not(:disabled) {
+  background: #F5F7FA;
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .candy-input {
+  background: #FFFFFF;
+  color: #111622;
+  border: 2px solid #111622;
+  box-shadow: inset 0 2px 0 rgba(17, 22, 34, 0.05);
+}
+[data-ui-theme="pop"] .pop-sheet-shell .candy-input::placeholder {
+  color: #7D8898;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .candy-input:focus {
+  border-color: #111622;
+  box-shadow: 0 0 0 3px rgba(120, 237, 32, 0.36);
+}
+
+[data-ui-theme="pop"] .pop-sheet-shell .hud-dock-item-active {
+  background: linear-gradient(180deg, #162B1A 0%, #101E13 100%);
+  color: #FFFFFF;
+  border: 2px solid #8AF724;
+  box-shadow:
+    0 0 0 1.5px #111622,
+    0 2.5px 0 #111622;
+}
+
+/* Harmonize inner sticky bars & legacy blue-wash backgrounds inside pop sheets */
+[data-ui-theme="pop"] .pop-sheet-shell .bg-\[\#F4F8FF\],
+[data-ui-theme="pop"] .pop-sheet-shell .bg-\[\#F6F9FF\],
+[data-ui-theme="pop"] .pop-sheet-shell .bg-\[\#EFF5FF\] {
+  background-color: #FFFFFF;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .border-\[\#DCE7FF\],
+[data-ui-theme="pop"] .pop-sheet-shell .border-\[\#DCE7FC\],
+[data-ui-theme="pop"] .pop-sheet-shell .bg-\[\#DDE7FC\] {
+  border-color: #E2E7EE;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .h-px.bg-\[\#DDE7FC\] {
+  background-color: #E2E7EE;
+}
+
+/* Crisp comic ink typography inside pop sheets (keeps active card white text crisp) */
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#1E4CB6\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#1E47A3\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#1E4FB8\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#1E50BC\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#2557BE\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#2552AC\] {
+  color: #111622;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#6481BE\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#6680B8\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#6682BF\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#6A85C0\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#6B86C1\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#6B85BE\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#708AC4\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#708AC2\] {
+  color: #5C697A;
+}
+
+/* Keep icons inside white settings/shop tiles crisp dark ink */
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#2866DE\],
+[data-ui-theme="pop"] .pop-sheet-shell .text-\[\#2563EB\] {
+  color: #111622;
+}
+
+/* Ensure Shop / Settings active card white titles stay crisp white */
+[data-ui-theme="pop"] .pop-sheet-shell .candy-card-active .text-\[\#1E4CB6\],
+[data-ui-theme="pop"] .pop-sheet-shell .candy-card-active .text-\[\#1E4FB8\] {
+  color: #FFFFFF;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .candy-card-active .text-\[\#6481BE\],
+[data-ui-theme="pop"] .pop-sheet-shell .candy-card-active .text-\[\#6A85C0\] {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* Crisp comic ink casing on Shop coin pill & daily check-in banner inside pop sheets */
+[data-ui-theme="pop"] .pop-sheet-header-right > div {
+  border: 2px solid #111622;
+  box-shadow: 0 2.5px 0 #111622;
+  height: 34px;
+}
+[data-ui-theme="pop"] .pop-sheet-shell .bg-gradient-to-r.from-\[\#EEF4FF\] {
+  background: #F7FAFF;
+  border: 2px solid #111622;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    0 2.5px 0 rgba(17, 22, 34, 0.14);
+}
+[data-ui-theme="pop"] .pop-sheet-shell .bg-gradient-to-br.from-\[\#4B7BFF\] {
+  background: linear-gradient(135deg, #162B1A 0%, #101E13 100%);
+  border: 2px solid #8AF724;
+  box-shadow:
+    0 0 0 1.5px #111622,
+    0 2px 0 #111622;
+}
+
+

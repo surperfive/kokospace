@@ -423,6 +423,7 @@ export const BottomLeftChatBox: React.FC<BottomLeftChatBoxProps> = ({
             activeId={activeChannel}
             onChange={onChangeChannel}
             padPx={2}
+            popStyle="compact"
             trackClassName={
               uiTheme === 'classic'
                 ? 'rounded-full bg-[#E8F0FF]/90 border border-[#D4E2FF] min-w-[120px]'
