@@ -1650,28 +1650,113 @@
 }
 
 /* ============================================================================
+ * Morphing Rounded-Pentagon ↔ Circle Header Badge Motion
+ * Continuous slow spin + calm tilted icon breathing + subtle sparkle twinkle
+ * ============================================================================ */
+@keyframes pop-badge-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pop-badge-tilt-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-8.5deg) scale(1);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) rotate(-5.5deg) scale(1.055);
+  }
+}
+
+@keyframes pop-badge-sparkle {
+  0%,
+  100% {
+    transform: scale(0.92) rotate(-6deg);
+  }
+  50% {
+    transform: scale(1.12) rotate(8deg);
+  }
+}
+
+.pop-badge-morph-spin {
+  transform-origin: center center;
+  will-change: transform;
+  animation: pop-badge-spin 15s linear infinite;
+}
+
+.pop-badge-icon-tilt-breathe {
+  transform-origin: center center;
+  will-change: transform;
+  animation: pop-badge-tilt-breathe 4.2s ease-in-out infinite;
+}
+
+.pop-badge-sparkle-twinkle {
+  transform-origin: center center;
+  will-change: transform;
+  animation: pop-badge-sparkle 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-badge-morph-spin,
+  .pop-badge-sparkle-twinkle {
+    animation: none;
+  }
+  .pop-badge-icon-tilt-breathe {
+    animation: none;
+    transform: rotate(-7.5deg);
+  }
+}
+
+/* ============================================================================
  * Neo-Pop Comic-Sticker Sheet System (matched 1:1 to reference image)
  * Applies strictly inside [data-ui-theme="pop"] .pop-sheet-shell so all modals
  * share the exact stepped crest, emerald-lime halftone tabs, neon yellow CTA,
  * lime-lip white buttons, obsidian active card, and hot-pink Skip pill.
  * ============================================================================ */
 
-[data-ui-theme="pop"] .pop-sheet-close-btn {
-  background: #FFFFFF;
-  border: 2.6px solid #111622;
-  border-radius: 13px;
+[data-ui-theme="pop"] .pop-sheet-body {
+  background-color: #FFFFFF;
+  background-image:
+    radial-gradient(circle at 12% 4%, rgba(164, 240, 84, 0.16) 0%, rgba(164, 240, 84, 0) 42%),
+    radial-gradient(circle at 92% 96%, rgba(152, 238, 92, 0.18) 0%, rgba(152, 238, 92, 0) 38%),
+    linear-gradient(180deg, #F6FFEC 0%, #FFFFFF 12%, #FFFFFF 82%, #F4FDEC 100%);
   box-shadow:
-    inset 0 -2px 0 #E8ECF2,
-    0 3px 0 #111622;
-  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease, box-shadow 120ms ease;
+    inset 0 0 0 2px rgba(132, 238, 48, 0.2),
+    inset 0 3px 0 rgba(124, 235, 29, 0.26);
 }
-[data-ui-theme="pop"] .pop-sheet-close-btn:hover {
-  background: #F4F6F9;
-  transform: translateY(-1px);
+
+/* Subtle manga halftone dot texture + faint diagonal comic sheen on sheet content area */
+[data-ui-theme="pop"] .pop-sheet-scroll-bg {
+  background-color: transparent;
+  background-image:
+    radial-gradient(rgba(154, 224, 112, 0.22) 1.35px, transparent 1.55px),
+    radial-gradient(rgba(196, 212, 232, 0.2) 1.15px, transparent 1.4px),
+    repeating-linear-gradient(
+      -26deg,
+      rgba(146, 238, 72, 0.032) 0px,
+      rgba(146, 238, 72, 0.032) 16px,
+      transparent 16px,
+      transparent 36px
+    );
+  background-size: 18px 18px, 18px 18px, 100% 100%;
+  background-position: 0 0, 9px 9px, 0 0;
 }
-[data-ui-theme="pop"] .pop-sheet-close-btn:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #111622;
+
+[data-ui-theme="pop"] .pop-sheet-close-sticker {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-ui-theme="pop"] .pop-sheet-close-sticker:hover {
+  transform: translateY(-1.5px) scale(1.04);
+}
+[data-ui-theme="pop"] .pop-sheet-close-sticker:active {
+  transform: translateY(1.5px) scale(0.96);
 }
 
 /* Dark Forest-Emerald Outer Bezel Tab Track */

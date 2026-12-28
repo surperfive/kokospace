@@ -101,6 +101,7 @@ export const MobileChatSheet: React.FC<MobileChatSheetProps> = ({
         activeChannel === 'dm' ? ` · 私聊 ${activeDmRecipient.name}` : ' · 支持贴链接点播'
       }`}
       icon={<MessageCircle className="w-4.5 h-4.5 text-white" />}
+      popIcon="navChat"
       height="standard"
       onClose={onClose}
       footer={

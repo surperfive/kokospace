@@ -644,6 +644,7 @@ export const AvatarEditorModal: React.FC<AvatarEditorModalProps> = ({
       title="角色换装"
       subtitle="实时同步给房间里的所有伙伴"
       icon={<UserCog className="w-4.5 h-4.5 text-white" />}
+      popIcon="navWardrobe"
       height="tall"
       onClose={() => onClose?.()}
       headerRight={

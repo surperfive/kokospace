@@ -316,6 +316,7 @@ export const PixelArtStudio: React.FC<PixelArtStudioProps> = ({ open, onClose, o
       title="像素画板"
       subtitle="绘制专属像素画并挂到房间墙上"
       icon={<Pencil className="w-4.5 h-4.5 text-white" />}
+      popIcon="palette"
       height="tall"
       onClose={onClose}
       footer={

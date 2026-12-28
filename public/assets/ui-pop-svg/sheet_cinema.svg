@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.5 0.2 120 112" width="120" height="112">
+  <defs>
+    <linearGradient id="sc-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#35384B"/>
+      <stop offset="55%" stop-color="#252838"/>
+      <stop offset="100%" stop-color="#191B28"/>
+    </linearGradient>
+    <linearGradient id="sc-bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2D3042"/>
+      <stop offset="100%" stop-color="#191B28"/>
+    </linearGradient>
+    <linearGradient id="sc-play-bevel" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#FFBE3D"/>
+      <stop offset="100%" stop-color="#F28D12"/>
+    </linearGradient>
+    <linearGradient id="sc-lime-cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9BFA3C"/>
+      <stop offset="55%" stop-color="#6DF5C3"/>
+      <stop offset="100%" stop-color="#5CE5FF"/>
+    </linearGradient>
+    <clipPath id="sc-lower-bar">
+      <rect x="17" y="47" width="84" height="14" rx="2.5"/>
+    </clipPath>
+    <clipPath id="sc-upper-bar">
+      <rect x="15" y="29" width="85" height="15" rx="4"/>
+    </clipPath>
+  </defs>
+
+  <!-- Crisp white die-cut sticker halo so dark clapperboard pops sharply on the dark backing circle -->
+  <g fill="#FFFFFF" stroke="#FFFFFF" stroke-width="11" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="16" y="46" width="86" height="52" rx="12"/>
+    <g transform="rotate(-14 19 46)">
+      <rect x="14" y="28" width="87" height="17" rx="5"/>
+    </g>
+    <g transform="translate(2, 4)">
+      <rect x="15" y="46" width="88" height="53" rx="13"/>
+      <g transform="rotate(-14 19 46)">
+        <rect x="15" y="28" width="87" height="17" rx="5"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Soft lime-to-cyan offset sticker depth peeking along lower-right edge -->
+  <g transform="translate(2, 4)">
+    <rect x="15" y="46" width="88" height="53" rx="13" fill="url(#sc-lime-cyan)"/>
+    <g transform="rotate(-14 19 46)">
+      <rect x="15" y="28" width="87" height="17" rx="5" fill="url(#sc-lime-cyan)"/>
+    </g>
+  </g>
+
+  <!-- Main dark slate-navy clapperboard body -->
+  <rect x="16" y="46" width="86" height="52" rx="12" fill="url(#sc-body)" stroke="#111622" stroke-width="5.6" stroke-linejoin="round"/>
+  <path d="M23 64 L95 64" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2.2" stroke-linecap="round"/>
+
+  <!-- Lower stationary striped bar -->
+  <rect x="16" y="46" width="86" height="16" rx="3" fill="url(#sc-bar)" stroke="#111622" stroke-width="5.2" stroke-linejoin="round"/>
+  <g clip-path="url(#sc-lower-bar)">
+    <path d="M24 46 L35 46 L25 63 L14 63 Z" fill="#F8F9FC"/>
+    <path d="M44 46 L55 46 L45 63 L34 63 Z" fill="#F8F9FC"/>
+    <path d="M64 46 L75 46 L65 63 L54 63 Z" fill="#F8F9FC"/>
+    <path d="M84 46 L95 46 L85 63 L74 63 Z" fill="#F8F9FC"/>
+  </g>
+
+  <!-- Upper hinged striped clapper arm (clean corner, zero red dot) -->
+  <g transform="rotate(-14 19 46)">
+    <rect x="14" y="28" width="87" height="17" rx="5" fill="url(#sc-bar)" stroke="#111622" stroke-width="5.4" stroke-linejoin="round"/>
+    <g clip-path="url(#sc-upper-bar)">
+      <path d="M25 28 L36 28 L46 45 L35 45 Z" fill="#F8F9FC"/>
+      <path d="M45 28 L56 28 L66 45 L55 45 Z" fill="#F8F9FC"/>
+      <path d="M65 28 L76 28 L86 45 L75 45 Z" fill="#F8F9FC"/>
+      <path d="M85 28 L96 28 L106 45 L95 45 Z" fill="#F8F9FC"/>
+    </g>
+    <path d="M22 32.5 L88 32.5" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Hinge rivet -->
+  <circle cx="23" cy="52" r="2.8" fill="#8C93AB" stroke="#111622" stroke-width="1.6"/>
+
+  <!-- Centered play triangle with golden-orange lower bevel -->
+  <g transform="translate(2, 3)">
+    <path d="M47 64 L71 76.5 L47 89 Z" fill="#111622" stroke="#111622" stroke-width="7.2" stroke-linejoin="round"/>
+    <path d="M47 64 L71 76.5 L47 89 Z" fill="url(#sc-play-bevel)" stroke="#111622" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M47 64 L71 76.5 L47 83.2 Z" fill="#FFFFFF"/>
+  </g>
+</svg>

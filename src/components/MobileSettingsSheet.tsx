@@ -68,6 +68,7 @@ export const MobileSettingsSheet: React.FC<MobileSettingsSheetProps> = ({
       title="游戏设置"
       subtitle="界面风格、手感、音效与视角控制"
       icon={<SlidersHorizontal className="w-4.5 h-4.5 text-white" />}
+      popIcon="badgeGear"
       height="standard"
       onClose={onClose}
     >

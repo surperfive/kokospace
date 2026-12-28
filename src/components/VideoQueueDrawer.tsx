@@ -17,7 +17,6 @@ import { MobileBottomSheet } from './MobileBottomSheet';
 import { AiDirectorModal } from './AiDirectorModal';
 import { SlidingTabTrack } from './SlidingTabTrack';
 import {
-  PopCinemaListGlyph,
   PopFilmReelGlyph,
   PopQueueCardBackdrop,
   PopTvAiGlyph,
@@ -128,7 +127,8 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
             ? '空闲待机中 · 贴链接或用 AI 点播立刻开播'
             : '自动顺延排队 · 播完无缝切下一部'
       }
-      icon={isPop ? <PopCinemaListGlyph /> : <ListVideo className="w-4.5 h-4.5 text-white" />}
+      icon={<ListVideo className="w-4.5 h-4.5 text-white" />}
+      popIcon="navCinema"
       height="tall"
       onClose={onClose}
     >
@@ -294,7 +294,7 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
                     : 'py-10 text-center space-y-1.5 rounded-3xl candy-surface'
                 }
               >
-                {isPop && <PopQueueCardBackdrop variant="idle" />}
+                {isPop && <PopQueueCardBackdrop variant="idle" empty />}
                 <div className={`relative z-10 text-sm font-black ${isPop ? 'text-[#111622]' : 'text-[#2557BE]'}`}>
                   当前队列为空
                 </div>
@@ -532,9 +532,20 @@ export const VideoQueueDrawer: React.FC<VideoQueueDrawerProps> = ({
             </div>
 
             {history.length === 0 ? (
-              <div className="py-10 text-center space-y-1.5 rounded-3xl candy-surface">
-                <div className="text-sm font-bold text-[#2557BE]">暂无点播记录</div>
-                <p className="text-xs font-medium text-[#708AC4]">你点播过的影片会自动留在这里</p>
+              <div
+                className={
+                  isPop
+                    ? 'relative overflow-hidden py-10 text-center space-y-1.5 rounded-[18px] pop-queue-card'
+                    : 'py-10 text-center space-y-1.5 rounded-3xl candy-surface'
+                }
+              >
+                {isPop && <PopQueueCardBackdrop variant="idle" empty />}
+                <div className={`relative z-10 text-sm font-black ${isPop ? 'text-[#111622]' : 'text-[#2557BE]'}`}>
+                  暂无点播记录
+                </div>
+                <p className={`relative z-10 text-xs font-semibold ${isPop ? 'text-[#5C697A]' : 'text-[#708AC4]'}`}>
+                  你点播过的影片会自动留在这里
+                </p>
               </div>
             ) : (
               history.map((item) => {

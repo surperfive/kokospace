@@ -60,6 +60,7 @@ export const DeveloperDocsModal: React.FC<DeveloperDocsModalProps> = ({
       title="插件与开发中心"
       subtitle="实时开关社区扩展包与 SDK 规范"
       icon={<Puzzle className="w-4.5 h-4.5 text-white" />}
+      popIcon="puzzle"
       height="standard"
       onClose={onClose}
     >

@@ -70,6 +70,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({
       title="星光商店"
       subtitle="穿搭套装 · 互动特效 · 房间装饰好物"
       icon={<ShoppingBag className="w-4.5 h-4.5 text-white" />}
+      popIcon="navShop"
       height="tall"
       onClose={onClose}
       headerRight={

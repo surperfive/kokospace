@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <linearGradient id="sg-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6B7285"/>
+      <stop offset="55%" stop-color="#4B5060"/>
+      <stop offset="100%" stop-color="#353846"/>
+    </linearGradient>
+    <linearGradient id="sg-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9BFA3C"/>
+      <stop offset="55%" stop-color="#6DF5C3"/>
+      <stop offset="100%" stop-color="#5CE5FF"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="62" cy="64" r="46" fill="url(#sg-rim)"/>
+  <circle cx="60" cy="60" r="46" fill="#FFFFFF" stroke="#111622" stroke-width="5.8"/>
+
+  <g transform="translate(60, 60)">
+    <path d="
+      M -8 -34 L 8 -34 L 11 -24 L 19 -20 L 28 -25 L 36 -17 L 31 -8 L 35 0 L 44 3
+      L 44 19 L 34 22 L 30 30 L 35 39 L 27 47 L 18 42 L 10 46 L 7 56 L -9 56
+      L -12 46 L -20 42 L -29 47 L -37 39 L -32 30 L -36 22 L -46 19 L -46 3
+      L -36 0 L -32 -8 L -37 -17 L -29 -25 L -20 -20 L -12 -24 Z
+    " transform="translate(1, -11) scale(0.76)" fill="url(#sg-metal)" stroke="#111622" stroke-width="7.2" stroke-linejoin="round"/>
+    <circle cx="0" cy="0" r="13.5" fill="#FFFFFF" stroke="#111622" stroke-width="5.6"/>
+  </g>
+</svg>

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1.9 -5 124 124" width="124" height="124">
+  <defs>
+    <linearGradient id="spz-body" x1="0.1" y1="0.06" x2="0.9" y2="0.94">
+      <stop offset="0%" stop-color="#fff49a"/>
+      <stop offset="30%" stop-color="#e5f2b4"/>
+      <stop offset="56%" stop-color="#9fe6e6"/>
+      <stop offset="82%" stop-color="#76c4ff"/>
+      <stop offset="100%" stop-color="#5daaff"/>
+    </linearGradient>
+    <linearGradient id="spz-inner-shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4e8ee5" stop-opacity="0"/>
+      <stop offset="72%" stop-color="#4e8ee5" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#3c72cf" stop-opacity="0.42"/>
+    </linearGradient>
+    <linearGradient id="spz-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9BFA3C"/>
+      <stop offset="55%" stop-color="#6DF5C3"/>
+      <stop offset="100%" stop-color="#5CE5FF"/>
+    </linearGradient>
+    <path id="spz-shape" d="
+      M 32 34
+      L 43.5 34
+      C 46 34 46.2 30.8 44.2 28.4
+      C 41.2 24.8 41.4 17.8 46.6 14.6
+      C 50.8 12 56.2 12 60.4 14.6
+      C 65.6 17.8 65.8 24.8 62.8 28.4
+      C 60.8 30.8 61 34 63.5 34
+      L 75 34
+      C 81.6 34 87 39.4 87 46
+      L 87 57.5
+      C 87 60 90.2 60.2 92.6 58.2
+      C 96.2 55.2 103.2 55.4 106.4 60.6
+      C 109 64.8 109 70.2 106.4 74.4
+      C 103.2 79.6 96.2 79.8 92.6 76.8
+      C 90.2 74.8 87 75 87 77.5
+      L 87 89
+      C 87 95.6 81.6 101 75 101
+      L 63.5 101
+      C 61 101 60.8 97.8 62.8 95.4
+      C 65.8 91.8 65.6 84.8 60.4 81.6
+      C 56.2 79 50.8 79 46.6 81.6
+      C 41.4 84.8 41.2 91.8 44.2 95.4
+      C 46.2 97.8 46 101 43.5 101
+      L 32 101
+      C 25.4 101 20 95.6 20 89
+      L 20 77.5
+      C 20 75 23.2 74.8 25.6 76.8
+      C 29.2 79.8 36.2 79.6 39.4 74.4
+      C 42 70.2 42 64.8 39.4 60.6
+      C 36.2 55.4 29.2 55.2 25.6 58.2
+      C 23.2 60.2 20 60 20 57.5
+      L 20 46
+      C 20 39.4 25.4 34 32 34
+      Z
+    "/>
+    <clipPath id="spz-clip">
+      <use href="#spz-shape"/>
+    </clipPath>
+  </defs>
+
+  <use href="#spz-shape" transform="translate(2, 4)" fill="url(#spz-rim)"/>
+  <use href="#spz-shape" fill="url(#spz-body)"/>
+  <g clip-path="url(#spz-clip)">
+    <rect x="15" y="9" width="100" height="96" fill="url(#spz-inner-shade)"/>
+    <path fill="none" stroke="#4784dc" stroke-width="8" stroke-linejoin="round" opacity="0.45" d="M 17 98.5 L 90 98.5"/>
+    <path fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" opacity="0.72" d="M 25.5 48 L 25.5 45.5 C 25.5 41.8 28.4 39 32.2 39 L 41.5 39"/>
+    <path fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" opacity="0.78" d="M 47.8 21.2 C 49.4 18 53 16.8 56.5 17.8"/>
+    <path fill="none" stroke="#e8fbff" stroke-width="3.2" stroke-linecap="round" opacity="0.7" d="M 96 61.2 C 98.8 60.8 101.5 62.2 102.6 64.8"/>
+  </g>
+  <use href="#spz-shape" fill="none" stroke="#111622" stroke-width="6.4" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

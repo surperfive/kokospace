@@ -78,6 +78,7 @@ export const SceneEditorModal: React.FC<SceneEditorModalProps> = ({
       title="空间场景与布置"
       subtitle="切换主题地图、点选摆放家具或存档方案"
       icon={<MapIcon className="w-4.5 h-4.5 text-white" />}
+      popIcon="navMap"
       height="standard"
       onClose={onClose}
       footer={

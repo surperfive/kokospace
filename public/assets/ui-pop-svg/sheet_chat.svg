@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.2 3 120 112" width="120" height="112">
+  <defs>
+    <linearGradient id="sch-mint" x1="0.1" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#D4FFEC"/>
+      <stop offset="65%" stop-color="#A6FBD6"/>
+      <stop offset="100%" stop-color="#7EECC0"/>
+    </linearGradient>
+    <linearGradient id="sch-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9BFA3C"/>
+      <stop offset="60%" stop-color="#6DF5C3"/>
+      <stop offset="100%" stop-color="#5CE5FF"/>
+    </linearGradient>
+    <path id="sch-shape" d="
+      M 30 22
+      L 90 22
+      C 101 22 108 29 108 40
+      L 108 66
+      C 108 77 101 84 90 84
+      L 78 84
+      L 66 96
+      L 62 84
+      L 42 84
+      L 27 95
+      L 30 83
+      C 19 81 12 75 12 66
+      L 12 40
+      C 12 29 19 22 30 22
+      Z
+    "/>
+  </defs>
+
+  <use href="#sch-shape" transform="translate(2, 4)" fill="url(#sch-rim)"/>
+  <use href="#sch-shape" fill="url(#sch-mint)" stroke="#111622" stroke-width="6.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M27 32 C31 28.5 38 28 49 28" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.82"/>
+  <path d="M22 72 C24 77 30 79 41 79 L84 79 C94 79 99 76 101 70" fill="none" stroke="#5DD6A6" stroke-width="4.2" stroke-linecap="round" opacity="0.55"/>
+
+  <circle cx="38" cy="53" r="6.8" fill="#111622"/>
+  <circle cx="60" cy="53" r="6.8" fill="#111622"/>
+  <circle cx="82" cy="53" r="6.8" fill="#111622"/>
+</svg>

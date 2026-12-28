@@ -2,13 +2,21 @@ import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { playCloseSheetSfx } from '../lib/mobileGameSfx';
 import { useActiveUiTheme } from '../lib/popTheme';
-import { PopSheetBadge, PopSheetHeaderCrest } from './PopSheetChrome';
+import {
+  PopShelfSparkle,
+  PopSheetBadge,
+  PopSheetCloseButton,
+  PopSheetHeaderCrest,
+} from './PopSheetChrome';
+import type { PopStickerKey } from './PopStickerIcons';
 
 interface MobileBottomSheetProps {
   isOpen?: boolean;
   title: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  /** Optional pop-theme sticker asset key to replace the generic badge with the sheet's own icon */
+  popIcon?: PopStickerKey;
   headerRight?: React.ReactNode;
   footer?: React.ReactNode;
   /** Sheet max-height preset inside the portrait game stage */
@@ -30,6 +38,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   title,
   subtitle,
   icon,
+  popIcon,
   headerRight,
   footer,
   height = 'standard',
@@ -62,7 +71,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
 
   if (isPop) {
     return (
-      <div className="absolute inset-0 z-40 flex flex-col justify-end overflow-hidden px-3 pb-2.5 pt-2">
+      <div className="absolute inset-0 z-40 flex flex-col justify-end overflow-hidden px-4 pb-2.5 pt-9">
         {/* Clean semi-transparent scrim (no blur over Canvas2D) */}
         <div
           className="absolute inset-0 bg-[#0F1522]/48"
@@ -82,21 +91,21 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           <div className="relative shrink-0 h-[80px]">
             <PopSheetHeaderCrest
               containerRef={dialogRef}
-              crestEndRatio={headerRight ? 0.52 : 0.68}
+              crestEndRatio={headerRight ? 0.54 : 0.65}
             />
 
-            {/* Top-left floating tilted sticker badge overlapping the crest shoulder */}
-            {icon && (
-              <div className="absolute left-[2px] top-[9px] z-20">
-                <PopSheetBadge>{icon}</PopSheetBadge>
+            {/* Top-left overhanging rotating/morphing rounded-pentagon <-> circle sticker badge */}
+            {(popIcon || icon) && (
+              <div className="absolute left-[-12px] top-[-22px] z-20">
+                <PopSheetBadge popIcon={popIcon}>{icon}</PopSheetBadge>
               </div>
             )}
 
             {/* Bold Comic Title & Subtitle sitting cleanly inside the white arch */}
             <div
               className={`absolute top-[20px] z-10 min-w-0 ${
-                icon ? 'left-[64px]' : 'left-[22px]'
-              } ${headerRight ? 'right-[146px]' : 'right-[116px]'}`}
+                popIcon || icon ? 'left-[79px]' : 'left-[22px]'
+              } ${headerRight ? 'right-[144px]' : 'right-[114px]'}`}
             >
               <h2 className="font-display font-black text-[19.5px] leading-[1.12] tracking-[-0.02em] text-[#111622] truncate">
                 {title}
@@ -108,33 +117,34 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
               )}
             </div>
 
-            {/* Optional header-right slot tucked neatly on the horizontal shelf */}
+            {/* Optional header-right slot tucked neatly above the upturned wing */}
             {headerRight && (
-              <div className="pop-sheet-header-right absolute right-[42px] top-[34px] z-20 flex items-center gap-1.5">
+              <div className="pop-sheet-header-right absolute right-[54px] top-[28px] z-20 flex items-center gap-1.5">
                 {headerRight}
               </div>
             )}
 
-            {/* Signature overhanging top-right crisp white squircle close button */}
-            <button
-              type="button"
-              onClick={handleClose}
-              className="pop-sheet-close-btn absolute right-[-4px] top-[33px] z-30 w-[38px] h-[38px] flex items-center justify-center cursor-pointer"
-              aria-label={`关闭${title}`}
-              title="关闭"
-            >
-              <X className="w-[18px] h-[18px] text-[#111622] stroke-[3.1]" />
-            </button>
+            {/* Die-cut lime 4-point sparkle sticker perched along the upturned right wing */}
+            {!headerRight && (
+              <div className="absolute right-[50px] top-[38px] z-20">
+                <PopShelfSparkle className="pop-badge-sparkle-twinkle" />
+              </div>
+            )}
+
+            {/* Signature overhanging top-right die-cut white squircle close button perched on upturned corner */}
+            <div className="absolute right-[-3px] top-[19px] z-30">
+              <PopSheetCloseButton label={`关闭${title}`} onClick={handleClose} />
+            </div>
           </div>
 
-          {/* Seamless White Ink-Bordered Body joined flush to the SVG crest */}
-          <div className="pop-sheet-body flex-1 min-h-0 flex flex-col overflow-hidden bg-white border-x-[2.6px] border-b-[2.6px] border-[#111622] rounded-b-[24px] shadow-[0_6px_0_rgba(17,22,34,0.28),0_20px_38px_rgba(12,18,32,0.34)]">
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white">
+          {/* Seamless Textured Cream-Mint Ink-Bordered Body joined flush to the SVG crest */}
+          <div className="pop-sheet-body flex-1 min-h-0 flex flex-col overflow-hidden border-x-[2.6px] border-b-[2.6px] border-[#111622] rounded-b-[24px] shadow-[0_6px_0_rgba(17,22,34,0.28),0_20px_38px_rgba(12,18,32,0.34)]">
+            <div className="pop-sheet-scroll-bg flex-1 min-h-0 overflow-y-auto overscroll-contain">
               {children}
             </div>
 
             {footer && (
-              <div className="shrink-0 px-3.5 py-2.5 bg-white border-t-[2px] border-[#111622]/12">
+              <div className="shrink-0 px-3.5 py-2.5 bg-[#F8FFF2]/92 border-t-[2px] border-[#111622]/12">
                 {footer}
               </div>
             )}
