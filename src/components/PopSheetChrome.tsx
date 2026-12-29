@@ -1,10 +1,26 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   buildPopHeaderCrestGeometry,
   buildRoundedPentagonMorphPaths,
+  getPopSheetPalette,
+  type PopSheetPalette,
   usePrefersReducedMotion,
 } from '../lib/popTheme';
 import { POP_STICKER_SVG_PATHS, type PopStickerKey } from './PopStickerIcons';
+
+const DEFAULT_CONTEXT_PALETTE = getPopSheetPalette('navCinema');
+const PopSheetPaletteContext = createContext<PopSheetPalette>(DEFAULT_CONTEXT_PALETTE);
+
+export const PopSheetPaletteProvider: React.FC<{
+  palette: PopSheetPalette;
+  children: React.ReactNode;
+}> = ({ palette, children }) => (
+  <PopSheetPaletteContext.Provider value={palette}>{children}</PopSheetPaletteContext.Provider>
+);
+
+export function usePopSheetPalette(): PopSheetPalette {
+  return useContext(PopSheetPaletteContext);
+}
 
 /** Clean red-dot-free vector icons used strictly inside detail sheet headers (keeps dock badges untouched). */
 const SHEET_CLEAN_ICON_OVERRIDES: Partial<Record<PopStickerKey, string>> = {
@@ -38,6 +54,7 @@ export const PopSheetHeaderCrest: React.FC<PopSheetHeaderCrestProps> = ({
   const clipId = `pop-crest-clip-${rawId}`;
   const fadeGradId = `pop-crest-fade-${rawId}`;
   const limeBandId = `pop-crest-lime-${rawId}`;
+  const palette = usePopSheetPalette();
 
   const [width, setWidth] = useState(416);
 
@@ -70,7 +87,7 @@ export const PopSheetHeaderCrest: React.FC<PopSheetHeaderCrestProps> = ({
 
   const crestEndX = Math.round(geom.width * crestEndRatio);
   const shelfJoinX = Math.round(geom.shelfJoinX);
-  const wingLeftY = geom.shelfY + 10; // 71, joins horizontal lime strip flush at shelfJoinX
+  const wingLeftY = geom.shelfY + 10; // 71, joins horizontal band strip flush at shelfJoinX
   const wingRightY = Math.round(geom.rightShelfY + 10.5); // ~49.5, rises in parallel beneath cream bevel
   const wingMidX = Math.round((shelfJoinX + geom.width) * 0.5);
   const wingMidY = Math.round((wingLeftY + wingRightY) * 0.5);
@@ -85,7 +102,7 @@ export const PopSheetHeaderCrest: React.FC<PopSheetHeaderCrestProps> = ({
       style={{ display: 'block' }}
     >
       <defs>
-        {/* Cool mint-sage rounded halftone dots inside the white title arch */}
+        {/* Soft themed halftone dots inside the white title arch */}
         <pattern
           id={halftoneId}
           width="8.5"
@@ -93,7 +110,7 @@ export const PopSheetHeaderCrest: React.FC<PopSheetHeaderCrestProps> = ({
           patternUnits="userSpaceOnUse"
           patternTransform="rotate(-14)"
         >
-          <circle cx="4.25" cy="4.25" r="2.55" fill="#A6DBA8" fillOpacity="0.28" />
+          <circle cx="4.25" cy="4.25" r="2.55" fill={palette.crestDots} fillOpacity="0.28" />
         </pattern>
         <linearGradient id={fadeGradId} x1="0" y1="0" x2="1" y2="0.85">
           <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.08" />
@@ -102,9 +119,9 @@ export const PopSheetHeaderCrest: React.FC<PopSheetHeaderCrestProps> = ({
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.25" />
         </linearGradient>
         <linearGradient id={limeBandId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#7BEF24" />
-          <stop offset="48%" stopColor="#66DF1E" />
-          <stop offset="100%" stopColor="#8CF53C" />
+          <stop offset="0%" stopColor={palette.bandStart} />
+          <stop offset="48%" stopColor={palette.bandMid} />
+          <stop offset="100%" stopColor={palette.bandEnd} />
         </linearGradient>
         <mask id={`${clipId}-mask`}>
           <rect x="0" y="0" width={geom.width} height={geom.height} fill={`url(#${fadeGradId})`} />
@@ -120,31 +137,31 @@ export const PopSheetHeaderCrest: React.FC<PopSheetHeaderCrestProps> = ({
       {/* Pure crisp white stepped comic shell with upturned right wing */}
       <path d={geom.fillPath} fill="#FFFFFF" />
 
-      {/* Subtle cream-mint top shoulder wash + diagonal white sheen across title arch */}
+      {/* Subtle tinted top shoulder wash + diagonal sheen across title arch */}
       <g clipPath={`url(#${clipId})`}>
-        <rect x="0" y="0" width={geom.width} height={80} fill="#FAFFF5" />
+        <rect x="0" y="0" width={geom.width} height={80} fill={palette.crestBg} />
         <polygon
           points={`${crestEndX - 108},0 ${crestEndX - 64},0 ${crestEndX - 98},80 ${crestEndX - 142},80`}
-          fill="#E8F9DA"
+          fill={palette.crestSheen}
           fillOpacity="0.7"
         />
         <g mask={`url(#${clipId}-mask)`}>
           <rect x="58" y="2" width={geom.width - 58} height={68} fill={`url(#${halftoneId})`} />
         </g>
-        {/* Soft mint inner rim line beneath the title arch */}
+        {/* Soft tinted inner rim line beneath the title arch */}
         <path
           d={`M0 73 L${shelfJoinX - 4} 73 Q${shelfJoinX + 4} 73 ${shelfJoinX + 12} ${wingLeftY - 1} L${geom.width} ${wingRightY + 1}`}
           fill="none"
-          stroke="#9CF249"
+          stroke={palette.crestInnerRim}
           strokeOpacity="0.44"
           strokeWidth="5.5"
           strokeLinecap="round"
         />
       </g>
 
-      {/* Upturned cream-mint bevel ribbon & rising faceted lime-green wing band */}
+      {/* Upturned bevel ribbon & rising faceted themed wing band */}
       <g clipPath={`url(#${clipId}-shell)`}>
-        {/* Main faceted neon-lime shelf & rising right wing */}
+        {/* Main faceted themed shelf & rising right wing */}
         <path
           d={`M0 71 L${shelfJoinX - 5} 71 Q${shelfJoinX + 2} 71 ${shelfJoinX + 10} ${wingLeftY - 1.5} L${geom.width} ${wingRightY} L${geom.width} 80 L0 80 Z`}
           fill={`url(#${limeBandId})`}
@@ -152,33 +169,33 @@ export const PopSheetHeaderCrest: React.FC<PopSheetHeaderCrestProps> = ({
         {/* Crisp faceted geometric shards rising with the upturned wing */}
         <polygon
           points={`${shelfJoinX + 12},${wingLeftY - 2} ${wingMidX + 8},${wingMidY - 1} ${wingMidX - 10},80 ${shelfJoinX - 12},80`}
-          fill="#B6FA6D"
+          fill={palette.bandShardLight}
           fillOpacity="0.54"
         />
         <polygon
           points={`${wingMidX + 14},${wingMidY - 2} ${geom.width - 36},${wingRightY + 4} ${geom.width - 54},80 ${wingMidX + 2},80`}
-          fill="#49BF1C"
+          fill={palette.bandShardDark}
           fillOpacity="0.32"
         />
         <polygon
           points={`${geom.width - 42},${wingRightY + 5} ${geom.width},${wingRightY} ${geom.width},68 ${geom.width - 28},80`}
-          fill="#C9FF7E"
+          fill={palette.bandShardHighlight}
           fillOpacity="0.48"
         />
         {/* Crisp subtle diagonal speed slashes */}
-        <polygon points="44,80 62,69 74,69 56,80" fill="#B8FA70" fillOpacity="0.55" />
+        <polygon points="44,80 62,69 74,69 56,80" fill={palette.bandSlashHighlight} fillOpacity="0.55" />
         <polygon points="136,80 156,69 164,69 144,80" fill="#FFFFFF" fillOpacity="0.34" />
-        {/* Tiny electric-violet accent shard near right corner */}
+        {/* Complementary contrast accent shard near right corner */}
         <polygon
           points={`${geom.width - 38},80 ${geom.width - 18},58 ${geom.width - 11},58 ${geom.width - 29},80`}
-          fill="#A77EF5"
+          fill={palette.bandAccentSlash}
           fillOpacity="0.72"
         />
-        {/* Thin dark-green comic ink separator anchoring the cream bevel above the green wing */}
+        {/* Thin dark comic ink separator anchoring the bevel above the wing */}
         <path
           d={`M0 71 L${shelfJoinX - 5} 71 Q${shelfJoinX + 2} 71 ${shelfJoinX + 10} ${wingLeftY - 1.5} L${geom.width} ${wingRightY}`}
           fill="none"
-          stroke="#194B14"
+          stroke={palette.bandInk}
           strokeOpacity="0.38"
           strokeWidth="1.6"
         />
@@ -227,6 +244,8 @@ export const PopSheetBadge: React.FC<PopSheetBadgeProps> = ({
   const innerGradId = `pop-badge-inner-${rawId}`;
   const sparkleGradId = `pop-badge-spark-${rawId}`;
   const reducedMotion = usePrefersReducedMotion();
+  const contextPalette = usePopSheetPalette();
+  const palette = popIcon ? getPopSheetPalette(popIcon) : contextPalette;
 
   const haloValues = `${BADGE_HALO_MORPH.pentagonPath};${BADGE_HALO_MORPH.circlePath};${BADGE_HALO_MORPH.pentagonPath}`;
   const inkValues = `${BADGE_INK_MORPH.pentagonPath};${BADGE_INK_MORPH.circlePath};${BADGE_INK_MORPH.pentagonPath}`;
@@ -283,11 +302,14 @@ export const PopSheetBadge: React.FC<PopSheetBadgeProps> = ({
         </path>
       </svg>
 
-      {/* Layer 2: Solid green backing circle + dead-centered enlarged sticker icon */}
+      {/* Layer 2: Solid themed backing circle + dead-centered enlarged sticker icon */}
       {iconSrc ? (
         <>
           <div className="absolute inset-0 flex items-center justify-center z-10">
-            <div className="w-[54px] h-[54px] rounded-full bg-[#5CD628] shadow-[0_2px_0_rgba(17,22,34,0.18)]" />
+            <div
+              className="w-[54px] h-[54px] rounded-full shadow-[0_2px_0_rgba(17,22,34,0.18)]"
+              style={{ backgroundColor: palette.badgeCircle }}
+            />
           </div>
           <div className="absolute inset-0 flex items-center justify-center z-10 -translate-y-[3px]">
             <div className="pop-badge-icon-tilt-breathe flex items-center justify-center shrink-0">
@@ -312,9 +334,9 @@ export const PopSheetBadge: React.FC<PopSheetBadgeProps> = ({
               >
                 <defs>
                   <linearGradient id={rimGradId} x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#94F739" />
-                    <stop offset="52%" stopColor="#6DF5C3" />
-                    <stop offset="100%" stopColor="#5BE7FF" />
+                    <stop offset="0%" stopColor={palette.bandStart} />
+                    <stop offset="52%" stopColor={palette.sparkleLight} />
+                    <stop offset="100%" stopColor={palette.bandAccentSlash} />
                   </linearGradient>
                   <linearGradient id={innerGradId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#1E273A" />
@@ -368,8 +390,8 @@ export const PopSheetBadge: React.FC<PopSheetBadgeProps> = ({
       >
         <defs>
           <linearGradient id={sparkleGradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#DCFF3E" />
-            <stop offset="100%" stopColor="#94F21E" />
+            <stop offset="0%" stopColor={palette.sparkleLight} />
+            <stop offset="100%" stopColor={palette.sparkleDark} />
           </linearGradient>
         </defs>
         <path
@@ -458,13 +480,15 @@ export const PopQueueCardBackdrop: React.FC<{
   empty?: boolean;
 }> = ({ variant, empty = false }) => {
   const rawId = useId().replace(/:/g, '');
+  const palette = usePopSheetPalette();
 
   if (variant === 'active') {
     const checkerId = `pop-act-chk-${rawId}`;
     const maskId = `pop-act-mask-${rawId}`;
+    const cornerGradId = `pop-act-corner-${rawId}`;
     return (
       <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 overflow-hidden">
-        {/* Crisp uniform emerald diamond-checker halftone + diagonal cyber ribbons */}
+        {/* Crisp uniform themed diamond-checker halftone + diagonal cyber ribbons */}
         <svg
           viewBox="0 0 380 68"
           preserveAspectRatio="xMaxYMid slice"
@@ -478,8 +502,8 @@ export const PopQueueCardBackdrop: React.FC<{
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(45)"
             >
-              <rect x="0" y="0" width="5" height="5" fill="#236126" fillOpacity="0.6" />
-              <rect x="5" y="5" width="5" height="5" fill="#18431A" fillOpacity="0.48" />
+              <rect x="0" y="0" width="5" height="5" fill={palette.cardChkLight} fillOpacity="0.6" />
+              <rect x="5" y="5" width="5" height="5" fill={palette.cardChkDark} fillOpacity="0.48" />
             </pattern>
             <linearGradient id={`${maskId}-grad`} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.16" />
@@ -492,37 +516,51 @@ export const PopQueueCardBackdrop: React.FC<{
             </mask>
           </defs>
           <rect x="0" y="0" width="380" height="68" fill={`url(#${checkerId})`} mask={`url(#${maskId})`} />
-          <polygon points="212,0 256,0 222,68 178,68" fill="#183E1C" fillOpacity="0.52" />
-          <polygon points="274,0 322,0 288,68 240,68" fill="#235723" fillOpacity="0.4" />
-          <polygon points="194,0 201,0 167,68 160,68" fill="#8BF526" fillOpacity="0.22" />
+          <polygon points="212,0 256,0 222,68 178,68" fill={palette.cardStripeA} fillOpacity="0.52" />
+          <polygon points="274,0 322,0 288,68 240,68" fill={palette.cardStripeB} fillOpacity="0.4" />
+          <polygon points="194,0 201,0 167,68 160,68" fill={palette.tabActiveGlow} fillOpacity="0.22" />
         </svg>
 
-        {/* Top-left crisp 1:1 neon-lime & violet speed slashes */}
-        <svg viewBox="0 0 32 28" className="absolute top-0 left-0 w-[32px] h-[28px]">
-          <polygon points="0,12 12,0 20,0 0,20" fill="#8BF526" fillOpacity="0.92" />
-          <polygon points="0,24 24,0 28,0 0,28" fill="#A77EF5" fillOpacity="0.76" />
+        {/* Top-left unified gradient corner accent */}
+        <svg viewBox="0 0 32 32" className="absolute top-0 left-0 w-[32px] h-[32px]">
+          <defs>
+            <linearGradient
+              id={cornerGradId}
+              x1="4"
+              y1="4"
+              x2="15"
+              y2="15"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stopColor={palette.tabActiveGlow} stopOpacity="0.96" />
+              <stop offset="45%" stopColor={palette.tabActiveSlash} stopOpacity="0.8" />
+              <stop offset="100%" stopColor={palette.tabActiveSlash} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon points="0,0 30,0 0,30" fill={`url(#${cornerGradId})`} />
         </svg>
 
-        {/* Crisp 1:1 neon-lime 4-point sparkle beside skip button */}
+        {/* Crisp 1:1 themed 4-point sparkle beside skip button */}
         <svg
           viewBox="0 0 20 20"
           className="absolute right-[96px] top-1/2 -translate-y-1/2 w-[15px] h-[15px]"
         >
           <path
             d="M10 1 Q11.5 8.5 19 10 Q11.5 11.5 10 19 Q8.5 11.5 1 10 Q8.5 8.5 10 1 Z"
-            fill="#A8FA38"
+            fill={palette.cardSparkleSoft}
             fillOpacity="0.92"
           />
         </svg>
 
-        {/* Subtle bottom neon-lime inner hairline sheen */}
-        <div className="absolute inset-x-0 bottom-0 h-[2.5px] bg-[#7CEB1D]/24" />
+        {/* Subtle bottom themed inner hairline sheen */}
+        <div className="absolute inset-x-0 bottom-0 h-[2.5px]" style={{ backgroundColor: palette.bodyTopRim }} />
       </div>
     );
   }
 
   const idleDotsId = `pop-idle-dots-${rawId}`;
   const idleMaskId = `pop-idle-mask-${rawId}`;
+  const idleCornerId = `pop-idle-corner-${rawId}`;
 
   if (empty) {
     return (
@@ -530,10 +568,24 @@ export const PopQueueCardBackdrop: React.FC<{
         {/* Soft airy cream-to-white diagonal base sheen */}
         <div className="absolute inset-0 bg-[linear-gradient(128deg,#FFFFFF_0%,#FFFFFF_58%,#F5F8FC_100%)]" />
 
-        {/* Crisp 1:1 top-left twin violet-lavender corner slashes */}
-        <svg viewBox="0 0 38 34" className="absolute top-0 left-0 w-[38px] h-[34px]">
-          <polygon points="0,14 14,0 23,0 0,23" fill="#8D61F5" fillOpacity="0.92" />
-          <polygon points="0,28 28,0 33,0 0,33" fill="#CAB5FF" fillOpacity="0.82" />
+        {/* Top-left merged gradient corner ribbon */}
+        <svg viewBox="0 0 38 38" className="absolute top-0 left-0 w-[38px] h-[38px]">
+          <defs>
+            <linearGradient
+              id={idleCornerId}
+              x1="4"
+              y1="4"
+              x2="19"
+              y2="19"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stopColor={palette.idleSlashA} stopOpacity="0.96" />
+              <stop offset="38%" stopColor={palette.idleSlashA} stopOpacity="0.76" />
+              <stop offset="72%" stopColor={palette.idleSlashB} stopOpacity="0.48" />
+              <stop offset="100%" stopColor={palette.idleSlashB} stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <polygon points="0,0 38,0 0,38" fill={`url(#${idleCornerId})`} />
         </svg>
 
         {/* Crisp 1:1 bottom-right circular halftone wave + subtle cool-gray geometric facets */}
@@ -577,18 +629,18 @@ export const PopQueueCardBackdrop: React.FC<{
           <circle cx="10" cy="18" r="1.05" fill="#DDE5F1" />
         </svg>
 
-        {/* Delicate 1:1 neon-lime sparkle + companion dot perched in quiet upper-right space */}
+        {/* Delicate 1:1 themed sparkle + companion dot perched in quiet upper-right space */}
         <svg viewBox="0 0 20 20" className="absolute top-[16px] right-[20px] w-[14px] h-[14px]">
           <path
             d="M10 1 Q11.5 8.5 19 10 Q11.5 11.5 10 19 Q8.5 11.5 1 10 Q8.5 8.5 10 1 Z"
-            fill="#9BF72C"
+            fill={palette.cardSparkle}
             fillOpacity="0.88"
           />
         </svg>
         <svg viewBox="0 0 12 12" className="absolute bottom-[18px] right-[30px] w-[9px] h-[9px]">
           <path
             d="M6 1 Q6.9 5.1 11 6 Q6.9 6.9 6 11 Q5.1 6.9 1 6 Q5.1 5.1 6 1 Z"
-            fill="#A8FA48"
+            fill={palette.cardSparkleSoft}
             fillOpacity="0.62"
           />
         </svg>
@@ -601,10 +653,24 @@ export const PopQueueCardBackdrop: React.FC<{
 
   return (
     <div aria-hidden="true" className="pointer-events-none select-none absolute inset-0 overflow-hidden">
-      {/* Crisp 1:1 top-left twin violet-lavender corner slashes */}
-      <svg viewBox="0 0 32 28" className="absolute top-0 left-0 w-[32px] h-[28px]">
-        <polygon points="0,12 12,0 20,0 0,20" fill="#8E63F5" fillOpacity="0.94" />
-        <polygon points="0,24 24,0 28,0 0,28" fill="#C9B4FE" fillOpacity="0.82" />
+      {/* Top-left merged gradient corner ribbon */}
+      <svg viewBox="0 0 32 32" className="absolute top-0 left-0 w-[32px] h-[32px]">
+        <defs>
+          <linearGradient
+            id={idleCornerId}
+            x1="4"
+            y1="4"
+            x2="15"
+            y2="15"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor={palette.idleSlashA} stopOpacity="0.96" />
+            <stop offset="38%" stopColor={palette.idleSlashA} stopOpacity="0.76" />
+            <stop offset="72%" stopColor={palette.idleSlashB} stopOpacity="0.48" />
+            <stop offset="100%" stopColor={palette.idleSlashB} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <polygon points="0,0 30,0 0,30" fill={`url(#${idleCornerId})`} />
       </svg>
 
       {/* Crisp non-distorted bottom-right cool-gray comic halftone + smooth diagonal bands */}
@@ -640,14 +706,14 @@ export const PopQueueCardBackdrop: React.FC<{
         <rect x="20" y="0" width="200" height="66" fill={`url(#${idleDotsId})`} mask={`url(#${idleMaskId})`} />
       </svg>
 
-      {/* Crisp 1:1 neon-lime 4-point sparkle nestled cleanly left of action buttons */}
+      {/* Crisp 1:1 themed 4-point sparkle nestled cleanly left of action buttons */}
       <svg
         viewBox="0 0 20 20"
         className="absolute right-[110px] top-1/2 -translate-y-1/2 w-[14px] h-[14px]"
       >
         <path
           d="M10 1 Q11.5 8.5 19 10 Q11.5 11.5 10 19 Q8.5 11.5 1 10 Q8.5 8.5 10 1 Z"
-          fill="#9BF72C"
+          fill={palette.cardSparkle}
           fillOpacity="0.88"
         />
       </svg>
@@ -658,13 +724,14 @@ export const PopQueueCardBackdrop: React.FC<{
   );
 };
 
-/** Decorative emerald diamond-checker halftone + neon-violet slant accent for the active tab thumb. */
+/** Decorative themed diamond-checker halftone + slant accent for the active tab thumb. */
 export const PopTabActivePattern: React.FC<{ isFirst?: boolean; isLast?: boolean }> = ({
   isFirst = false,
   isLast = false,
 }) => {
   const rawId = useId().replace(/:/g, '');
   const chkId = `pop-tab-chk-${rawId}`;
+  const palette = usePopSheetPalette();
   return (
     <svg
       aria-hidden="true"
@@ -680,16 +747,16 @@ export const PopTabActivePattern: React.FC<{ isFirst?: boolean; isLast?: boolean
           patternUnits="userSpaceOnUse"
           patternTransform="rotate(45)"
         >
-          <rect x="0" y="0" width="4.5" height="4.5" fill="#236426" fillOpacity="0.62" />
-          <rect x="4.5" y="4.5" width="4.5" height="4.5" fill="#17441A" fillOpacity="0.45" />
+          <rect x="0" y="0" width="4.5" height="4.5" fill={palette.tabChkLight} fillOpacity="0.62" />
+          <rect x="4.5" y="4.5" width="4.5" height="4.5" fill={palette.tabChkDark} fillOpacity="0.45" />
         </pattern>
       </defs>
-      <rect x="0" y="0" width="120" height="40" fill="#101C12" />
+      <rect x="0" y="0" width="120" height="40" fill={palette.tabActiveBg} />
       <rect x="0" y="0" width="120" height="40" fill={`url(#${chkId})`} />
-      {/* Crisp neon lime diagonal sheen edge accent */}
-      {!isLast && <polygon points="102,0 120,0 106,40 92,40" fill="#82F524" fillOpacity="0.22" />}
-      {!isLast && <polygon points="108,22 120,10 113,40 103,40" fill="#A172F8" fillOpacity="0.78" />}
-      {!isFirst && <polygon points="0,0 18,0 10,40 0,40" fill="#82F524" fillOpacity="0.18" />}
+      {/* Crisp themed diagonal sheen edge accent */}
+      {!isLast && <polygon points="102,0 120,0 106,40 92,40" fill={palette.tabActiveGlow} fillOpacity="0.22" />}
+      {!isLast && <polygon points="108,22 120,10 113,40 103,40" fill={palette.tabActiveSlash} fillOpacity="0.78" />}
+      {!isFirst && <polygon points="0,0 18,0 10,40 0,40" fill={palette.tabActiveGlow} fillOpacity="0.18" />}
     </svg>
   );
 };
@@ -698,6 +765,7 @@ export const PopTabActivePattern: React.FC<{ isFirst?: boolean; isLast?: boolean
 export const PopInnerCornerAccents: React.FC<{ accent?: 'purple' | 'lime' | 'pink' }> = ({
   accent = 'purple',
 }) => {
+  const gradId = `pop-inner-corner-${useId().replace(/:/g, '')}`;
   const color =
     accent === 'lime' ? '#7CEB1D' : accent === 'pink' ? '#FF3B9A' : '#A77EF5';
   const soft =
@@ -705,11 +773,17 @@ export const PopInnerCornerAccents: React.FC<{ accent?: 'purple' | 'lime' | 'pin
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 40 30"
-      className="pointer-events-none absolute top-0 left-0 w-9 h-7"
+      viewBox="0 0 36 36"
+      className="pointer-events-none absolute top-0 left-0 w-9 h-9"
     >
-      <polygon points="0,12 12,0 20,0 0,22" fill={color} fillOpacity="0.85" />
-      <polygon points="4,24 24,0 29,0 7,28" fill={soft} fillOpacity="0.7" />
+      <defs>
+        <linearGradient id={gradId} x1="4" y1="4" x2="18" y2="18" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor={color} stopOpacity="0.92" />
+          <stop offset="45%" stopColor={soft} stopOpacity="0.62" />
+          <stop offset="100%" stopColor={soft} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points="0,0 36,0 0,36" fill={`url(#${gradId})`} />
     </svg>
   );
 };
@@ -730,7 +804,7 @@ export const PopSheetCloseButton: React.FC<{
       onClick={onClick}
       aria-label={label}
       title="关闭"
-      className={`pop-sheet-close-sticker group relative w-[42px] h-[42px] flex items-center justify-center cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8D61F5] focus-visible:ring-offset-2 rounded-[14px] ${className}`}
+      className={`pop-sheet-close-sticker group relative w-[42px] h-[42px] flex items-center justify-center cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pop-focus-ring,#8D61F5)] focus-visible:ring-offset-2 rounded-[14px] ${className}`}
     >
       <svg
         aria-hidden="true"
@@ -781,10 +855,11 @@ export const PopSheetCloseButton: React.FC<{
   );
 };
 
-/** Die-cut neon-lime 4-point sparkle sticker perched upright along the upturned right comic wing. */
+/** Die-cut themed 4-point sparkle sticker perched upright along the upturned right comic wing. */
 export const PopShelfSparkle: React.FC<{ className?: string }> = ({ className = '' }) => {
   const rawId = useId().replace(/:/g, '');
   const sparkGradId = `pop-shelf-spark-${rawId}`;
+  const palette = usePopSheetPalette();
   return (
     <svg
       aria-hidden="true"
@@ -793,8 +868,8 @@ export const PopShelfSparkle: React.FC<{ className?: string }> = ({ className = 
     >
       <defs>
         <linearGradient id={sparkGradId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#DCFF40" />
-          <stop offset="100%" stopColor="#8BF01A" />
+          <stop offset="0%" stopColor={palette.sparkleLight} />
+          <stop offset="100%" stopColor={palette.sparkleDark} />
         </linearGradient>
       </defs>
       {/* Crisp upright white die-cut sticker halo matching reference */}
@@ -805,11 +880,11 @@ export const PopShelfSparkle: React.FC<{ className?: string }> = ({ className = 
         strokeWidth="6.6"
         strokeLinejoin="round"
       />
-      {/* Vibrant neon-lime sparkle with fresh dark-green comic outline */}
+      {/* Vibrant themed sparkle with dark comic outline */}
       <path
         d="M14 1.6 Q16 11.1 26.4 14 Q16 16.9 14 26.4 Q12 16.9 1.6 14 Q12 11.1 14 1.6 Z"
         fill={`url(#${sparkGradId})`}
-        stroke="#1C5912"
+        stroke={palette.sparkleStroke}
         strokeWidth="1.9"
         strokeLinejoin="round"
       />

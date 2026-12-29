@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   buildPopHeaderCrestGeometry,
   buildRoundedPentagonMorphPaths,
+  getPopSheetPalette,
   getPopTabSkewPolygon,
+  popSheetPaletteToCssVars,
   sampleRoundedPentagonRadius,
 } from './popTheme';
 
@@ -61,4 +63,45 @@ test('buildRoundedPentagonMorphPaths keeps exact 5-fold symmetry, area matching,
   assert.equal(circleCubics, 40);
   assert.equal(pentCubics, 40);
   assert.ok(!morph.circlePath.includes('NaN') && !morph.pentagonPath.includes('NaN'));
+});
+
+test('getPopSheetPalette maps each icon to its bottom color and generates complete CSS vars', () => {
+  const cinema = getPopSheetPalette('navCinema');
+  assert.equal(cinema.iconBottomColor, '#78F21D');
+  assert.equal(cinema.badgeCircle, '#5CD628');
+  assert.equal(cinema.bandStart, '#7BEF24');
+
+  const chat = getPopSheetPalette('navChat');
+  assert.equal(chat.iconBottomColor, '#FF248C');
+  assert.equal(chat.badgeCircle, '#FF248C');
+
+  const shop = getPopSheetPalette('navShop');
+  assert.equal(shop.iconBottomColor, '#22D3EE');
+
+  const map = getPopSheetPalette('navMap');
+  assert.equal(map.iconBottomColor, '#FF9A18');
+
+  const wardrobe = getPopSheetPalette('navWardrobe');
+  assert.equal(wardrobe.iconBottomColor, '#FF9119');
+  assert.notEqual(wardrobe.bandMid, map.bandMid);
+
+  const gear = getPopSheetPalette('badgeGear');
+  assert.equal(gear.iconBottomColor, '#6DF5C3');
+
+  const puzzle = getPopSheetPalette('puzzle');
+  assert.equal(puzzle.iconBottomColor, '#5DAAFF');
+
+  const paletteStudio = getPopSheetPalette('palette');
+  assert.equal(paletteStudio.iconBottomColor, '#D8A888');
+
+  const fallback = getPopSheetPalette(undefined);
+  assert.equal(fallback.id, 'default');
+
+  for (const key of ['navCinema', 'navChat', 'navShop', 'navMap', 'navWardrobe', 'badgeGear', 'puzzle', 'palette']) {
+    const vars = popSheetPaletteToCssVars(getPopSheetPalette(key));
+    assert.ok(vars['--pop-btn-lip'], `${key} must define --pop-btn-lip`);
+    assert.ok(vars['--pop-track-top'], `${key} must define --pop-track-top`);
+    assert.ok(vars['--pop-tab-rim'], `${key} must define --pop-tab-rim`);
+    assert.ok(vars['--pop-body-wash-top'], `${key} must define --pop-body-wash-top`);
+  }
 });

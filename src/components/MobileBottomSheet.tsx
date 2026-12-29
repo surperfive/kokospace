@@ -1,12 +1,17 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import { playCloseSheetSfx } from '../lib/mobileGameSfx';
-import { useActiveUiTheme } from '../lib/popTheme';
+import {
+  getPopSheetPalette,
+  popSheetPaletteToCssVars,
+  useActiveUiTheme,
+} from '../lib/popTheme';
 import {
   PopShelfSparkle,
   PopSheetBadge,
   PopSheetCloseButton,
   PopSheetHeaderCrest,
+  PopSheetPaletteProvider,
 } from './PopSheetChrome';
 import type { PopStickerKey } from './PopStickerIcons';
 
@@ -49,6 +54,11 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   const uiTheme = useActiveUiTheme();
   const isPop = uiTheme === 'pop';
   const dialogRef = useRef<HTMLElement | null>(null);
+  const popPalette = useMemo(() => getPopSheetPalette(popIcon), [popIcon]);
+  const popCssVars = useMemo(
+    () => popSheetPaletteToCssVars(popPalette) as React.CSSProperties,
+    [popPalette]
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -71,22 +81,25 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
 
   if (isPop) {
     return (
-      <div className="absolute inset-0 z-40 flex flex-col justify-end overflow-hidden px-4 pb-2.5 pt-9">
-        {/* Clean semi-transparent scrim (no blur over Canvas2D) */}
-        <div
-          className="absolute inset-0 bg-[#0F1522]/48"
-          onClick={dismissOnScrim ? handleClose : undefined}
-          aria-hidden="true"
-        />
+      <PopSheetPaletteProvider palette={popPalette}>
+        <div className="absolute inset-0 z-40 flex flex-col justify-end overflow-hidden px-4 pb-2.5 pt-9">
+          {/* Clean semi-transparent scrim (no blur over Canvas2D) */}
+          <div
+            className="absolute inset-0 bg-[#0F1522]/48"
+            onClick={dismissOnScrim ? handleClose : undefined}
+            aria-hidden="true"
+          />
 
-        {/* Neo-Pop Comic Stepped Sheet */}
-        <section
-          ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={title}
-          className={`pop-sheet-shell relative z-10 w-full max-w-[520px] mx-auto ${HEIGHT_CLASSES[height]} flex flex-col animate-sheet-up`}
-        >
+          {/* Neo-Pop Comic Stepped Sheet */}
+          <section
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            data-pop-palette={popPalette.id}
+            style={popCssVars}
+            className={`pop-sheet-shell relative z-10 w-full max-w-[520px] mx-auto ${HEIGHT_CLASSES[height]} flex flex-col animate-sheet-up`}
+          >
           {/* Stepped Comic SVG Header Crest (seamless edge-to-edge top silhouette) */}
           <div className="relative shrink-0 h-[80px]">
             <PopSheetHeaderCrest
@@ -144,13 +157,17 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             </div>
 
             {footer && (
-              <div className="shrink-0 px-3.5 py-2.5 bg-[#F8FFF2]/92 border-t-[2px] border-[#111622]/12">
+              <div
+                className="shrink-0 px-3.5 py-2.5 border-t-[2px] border-[#111622]/12"
+                style={{ backgroundColor: 'var(--pop-footer-bg, rgba(248, 255, 242, 0.92))' }}
+              >
                 {footer}
               </div>
             )}
           </div>
         </section>
       </div>
+      </PopSheetPaletteProvider>
     );
   }
 

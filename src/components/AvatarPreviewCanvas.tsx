@@ -11,6 +11,9 @@ interface AvatarPreviewCanvasProps {
   dir?: 'down' | 'left' | 'right' | 'up';
   previewMode?: PreviewPoseMode;
   showStudioBackdrop?: boolean;
+  hideName?: boolean;
+  characterZoom?: number;
+  originYRatio?: number;
 }
 
 export const AvatarPreviewCanvas: React.FC<AvatarPreviewCanvasProps> = ({
@@ -20,6 +23,9 @@ export const AvatarPreviewCanvas: React.FC<AvatarPreviewCanvasProps> = ({
   dir = 'down',
   previewMode = 'idle',
   showStudioBackdrop = true,
+  hideName = false,
+  characterZoom = 1,
+  originYRatio = 0.61,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -47,8 +53,8 @@ export const AvatarPreviewCanvas: React.FC<AvatarPreviewCanvasProps> = ({
             ctx.fillRect(0, size * 0.67, size, size * 0.33);
           }
 
-          const previewScale = size / 116;
-          ctx.translate(size / 2, size * 0.61);
+          const previewScale = (size / 116) * characterZoom;
+          ctx.translate(size / 2, size * originYRatio);
           ctx.scale(previewScale, previewScale);
           drawChibiAvatar(ctx, {
             avatar,
@@ -64,6 +70,7 @@ export const AvatarPreviewCanvas: React.FC<AvatarPreviewCanvasProps> = ({
             name: name || '旅人',
             timeMs,
             isCarrying: previewMode === 'carry',
+            hideName,
             rigKey: 'avatar-preview',
           });
           ctx.restore();
@@ -73,7 +80,7 @@ export const AvatarPreviewCanvas: React.FC<AvatarPreviewCanvasProps> = ({
     };
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [avatar, name, size, dir, previewMode, showStudioBackdrop]);
+  }, [avatar, name, size, dir, previewMode, showStudioBackdrop, hideName]);
 
   return (
     <canvas

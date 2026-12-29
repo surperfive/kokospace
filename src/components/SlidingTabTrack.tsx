@@ -107,12 +107,12 @@ export function SlidingTabTrack<T extends string>({
           ))}
         </div>
 
-        {/* Slanted Neon-Lime Bordered Dark-Emerald Halftone Active Thumb */}
+        {/* Slanted Themed-Bordered Dark Halftone Active Thumb */}
         <div
           aria-hidden="true"
           data-testid="sliding-tab-indicator"
           data-active-index={popGeom.clampedIndex}
-          className={`sliding-tab-thumb pointer-events-none absolute z-[2] p-[2px] bg-[#78ED20] shadow-[0_0_0_1.5px_#111622,inset_0_1px_0_#C9FF6B] ${popRadius}`}
+          className={`sliding-tab-thumb pointer-events-none absolute z-[2] p-[2px] bg-[var(--pop-tab-rim,#78ED20)] shadow-[0_0_0_1.5px_#111622,inset_0_1px_0_var(--pop-tab-rim-glow,#C9FF6B)] ${popRadius}`}
           style={{
             top: `${popGeom.insetPx}px`,
             bottom: `${popGeom.insetPx}px`,
@@ -151,7 +151,7 @@ export function SlidingTabTrack<T extends string>({
               className={`relative z-10 flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors duration-180 ${buttonBaseClassName} font-extrabold ${
                 isActive
                   ? 'text-white [text-shadow:0_1px_0_rgba(0,0,0,0.5)]'
-                  : 'text-[#111622] hover:text-[#1D351E]'
+                  : 'text-[#111622] hover:text-[var(--pop-tab-hover-text,#1D351E)]'
               }`}
             >
               {item.content}
