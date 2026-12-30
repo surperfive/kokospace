@@ -1,6 +1,6 @@
 import React from 'react';
 import { computeSlidingIndicatorGeometry } from '../lib/slidingTabs';
-import { getPopTabSkewPolygon, useActiveUiTheme } from '../lib/popTheme';
+import { useActiveUiTheme } from '../lib/popTheme';
 import { PopTabActivePattern } from './PopSheetChrome';
 import { playTapSfx } from '../lib/mobileGameSfx';
 
@@ -33,7 +33,7 @@ interface SlidingTabTrackProps<T extends string> {
   buttonBaseClassName?: string;
   /** Whether clicking plays the standard tap sound (default: true) */
   playSound?: boolean;
-  /** In pop mode, 'sheet' renders the full slanted emerald/lime comic tab bar; 'compact' keeps slim pill tabs. */
+  /** In pop mode, 'sheet' renders the full themed comic tab bar; 'compact' keeps slim pill tabs. */
   popStyle?: 'sheet' | 'compact';
 }
 
@@ -60,16 +60,8 @@ export function SlidingTabTrack<T extends string>({
   const resolvedIndicatorClass = activeItem?.activeIndicatorClass ?? indicatorClassName;
 
   if (isPop) {
-    const skew = getPopTabSkewPolygon(activeIndex, items.length);
     const popGeom = computeSlidingIndicatorGeometry(activeIndex, items.length, 3);
-    const popRadius =
-      skew.kind === 'first'
-        ? 'rounded-l-[13px] rounded-r-[4px]'
-        : skew.kind === 'last'
-          ? 'rounded-r-[13px] rounded-l-[4px]'
-          : skew.kind === 'single'
-            ? 'rounded-[13px]'
-            : 'rounded-[4px]';
+    const popRadius = 'rounded-[15px]';
 
     return (
       <div
@@ -84,7 +76,7 @@ export function SlidingTabTrack<T extends string>({
         {/* Recessed cool-gray inner capsule behind tabs */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-[3px] rounded-[13px] bg-[#EFF2F5] z-0"
+          className="pointer-events-none absolute inset-[3px] rounded-[15px] bg-[#EFF2F5] z-0"
         />
 
         {/* Crisp vertical hairline dividers separating inactive segments */}
@@ -107,31 +99,23 @@ export function SlidingTabTrack<T extends string>({
           ))}
         </div>
 
-        {/* Slanted Themed-Bordered Dark Halftone Active Thumb */}
+        {/* Symmetrical Themed-Bordered Dark Halftone Active Pill */}
         <div
           aria-hidden="true"
           data-testid="sliding-tab-indicator"
           data-active-index={popGeom.clampedIndex}
-          className={`sliding-tab-thumb pointer-events-none absolute z-[2] p-[2px] bg-[var(--pop-tab-rim,#78ED20)] shadow-[0_0_0_1.5px_#111622,inset_0_1px_0_var(--pop-tab-rim-glow,#C9FF6B)] ${popRadius}`}
+          className={`sliding-tab-thumb pointer-events-none absolute z-[2] p-[2px] bg-[var(--pop-tab-rim,#78ED20)] shadow-[0_0_0_2px_#111622,inset_0_1px_0_var(--pop-tab-rim-glow,#C9FF6B)] ${popRadius}`}
           style={{
             top: `${popGeom.insetPx}px`,
             bottom: `${popGeom.insetPx}px`,
             left: `${popGeom.insetPx}px`,
             width: popGeom.widthCss,
             transform: popGeom.transformCss,
-            clipPath: skew.clipPath,
-            transition:
-              'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), clip-path 220ms ease, border-radius 220ms ease',
+            transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
         >
-          <div
-            className={`relative w-full h-full overflow-hidden ${popRadius}`}
-            style={{ clipPath: skew.clipPath }}
-          >
-            <PopTabActivePattern
-              isFirst={skew.kind === 'first' || skew.kind === 'single'}
-              isLast={skew.kind === 'last' || skew.kind === 'single'}
-            />
+          <div className="relative w-full h-full overflow-hidden rounded-[13px]">
+            <PopTabActivePattern />
           </div>
         </div>
 

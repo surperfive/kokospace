@@ -9,7 +9,9 @@ import {
 import {
   PopShelfSparkle,
   PopSheetBadge,
+  PopSheetBodyHalftone,
   PopSheetCloseButton,
+  PopSheetFrameOutline,
   PopSheetHeaderCrest,
   PopSheetPaletteProvider,
 } from './PopSheetChrome';
@@ -105,6 +107,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             <PopSheetHeaderCrest
               containerRef={dialogRef}
               crestEndRatio={headerRight ? 0.54 : 0.65}
+              showStroke={false}
             />
 
             {/* Top-left overhanging rotating/morphing rounded-pentagon <-> circle sticker badge */}
@@ -137,9 +140,9 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
               </div>
             )}
 
-            {/* Die-cut lime 4-point sparkle sticker perched along the upturned right wing */}
+            {/* Die-cut lime 4-point sparkle sticker floating cleanly above the upturned wing */}
             {!headerRight && (
-              <div className="absolute right-[50px] top-[38px] z-20">
+              <div className="absolute right-[54px] top-[15px] z-20">
                 <PopShelfSparkle className="pop-badge-sparkle-twinkle" />
               </div>
             )}
@@ -150,21 +153,28 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             </div>
           </div>
 
-          {/* Seamless Textured Cream-Mint Ink-Bordered Body joined flush to the SVG crest */}
-          <div className="pop-sheet-body flex-1 min-h-0 flex flex-col overflow-hidden border-x-[2.6px] border-b-[2.6px] border-[#111622] rounded-b-[24px] shadow-[0_6px_0_rgba(17,22,34,0.28),0_20px_38px_rgba(12,18,32,0.34)]">
-            <div className="pop-sheet-scroll-bg flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          {/* Seamless Textured Cream-Mint Body nested cleanly inside the single unbroken outer SVG stroke */}
+          <div className="pop-sheet-body relative flex-1 min-h-0 flex flex-col overflow-hidden mx-[1px] mb-[1px] rounded-b-[23.5px] shadow-[0_6px_0_rgba(17,22,34,0.28),0_20px_38px_rgba(12,18,32,0.34)]">
+            <PopSheetBodyHalftone />
+            <div className="pop-sheet-scroll-bg relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain">
               {children}
             </div>
 
             {footer && (
               <div
-                className="shrink-0 px-3.5 py-2.5 border-t-[2px] border-[#111622]/12"
+                className="relative z-10 shrink-0 px-3.5 py-2.5 border-t-[2px] border-[#111622]/12"
                 style={{ backgroundColor: 'var(--pop-footer-bg, rgba(248, 255, 242, 0.92))' }}
               >
                 {footer}
               </div>
             )}
           </div>
+
+          {/* Single continuous closed outer black ink outline spanning header crest, sides, and rounded bottom */}
+          <PopSheetFrameOutline
+            containerRef={dialogRef}
+            crestEndRatio={headerRight ? 0.54 : 0.65}
+          />
         </section>
       </div>
       </PopSheetPaletteProvider>

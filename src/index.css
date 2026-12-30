@@ -1711,6 +1711,41 @@
   }
 }
 
+@keyframes pop-band-stream-96 {
+  from {
+    transform: translate3d(0px, 0px, 0px);
+  }
+  to {
+    transform: translate3d(96px, 0px, 0px);
+  }
+}
+
+@keyframes pop-band-stream-160 {
+  from {
+    transform: translate3d(0px, 0px, 0px);
+  }
+  to {
+    transform: translate3d(160px, 0px, 0px);
+  }
+}
+
+.pop-band-flow {
+  will-change: transform;
+  animation: pop-band-stream-96 3.2s linear infinite;
+}
+
+.pop-band-flow-slow {
+  will-change: transform;
+  animation: pop-band-stream-160 8.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-band-flow,
+  .pop-band-flow-slow {
+    animation: none;
+  }
+}
+
 /* ============================================================================
  * Neo-Pop Comic-Sticker Sheet System (matched 1:1 to reference image)
  * Applies strictly inside [data-ui-theme="pop"] .pop-sheet-shell so all modals
@@ -1729,21 +1764,17 @@
     inset 0 3px 0 var(--pop-body-top-rim, rgba(124, 235, 29, 0.26));
 }
 
-/* Subtle manga halftone dot texture + faint diagonal comic sheen on sheet content area */
+/* Faint diagonal comic sheen on sheet content area (dot-size gradients rendered by PopSheetBodyHalftone) */
 [data-ui-theme="pop"] .pop-sheet-scroll-bg {
   background-color: transparent;
-  background-image:
-    radial-gradient(var(--pop-dot-a, rgba(154, 224, 112, 0.22)) 1.35px, transparent 1.55px),
-    radial-gradient(rgba(196, 212, 232, 0.2) 1.15px, transparent 1.4px),
-    repeating-linear-gradient(
-      -26deg,
-      var(--pop-stripe, rgba(146, 238, 72, 0.032)) 0px,
-      var(--pop-stripe, rgba(146, 238, 72, 0.032)) 16px,
-      transparent 16px,
-      transparent 36px
-    );
-  background-size: 18px 18px, 18px 18px, 100% 100%;
-  background-position: 0 0, 9px 9px, 0 0;
+  background-image: repeating-linear-gradient(
+    -26deg,
+    var(--pop-stripe, rgba(146, 238, 72, 0.032)) 0px,
+    var(--pop-stripe, rgba(146, 238, 72, 0.032)) 16px,
+    transparent 16px,
+    transparent 36px
+  );
+  background-size: 100% 100%;
 }
 
 [data-ui-theme="pop"] .pop-sheet-close-sticker {
@@ -1762,7 +1793,7 @@
 /* Dark Outer Bezel Tab Track */
 [data-ui-theme="pop"] .pop-tab-track {
   background: linear-gradient(180deg, var(--pop-track-top, #112C15) 0%, var(--pop-track-bot, #0B1E0E) 100%);
-  border: 2.2px solid #111622;
+  border: 2px solid #111622;
   box-shadow:
     inset 0 0 0 1.5px var(--pop-track-bevel, #225428),
     0 2.5px 0 rgba(17, 22, 34, 0.22);
@@ -1791,7 +1822,7 @@
 [data-ui-theme="pop"] .pop-btn-yellow {
   background: linear-gradient(180deg, #FFF136 0%, #FFE000 100%);
   color: #111622;
-  border: 2.2px solid #111622;
+  border: 2px solid #111622;
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.65),
     inset 0 -3px 0 var(--pop-btn-lip, #70E620),
@@ -1855,7 +1886,7 @@
 [data-ui-theme="pop"] .pop-btn-skip-pink {
   background: linear-gradient(180deg, #FF44A0 0%, #F2157D 100%);
   color: #FFFFFF;
-  border: 1.8px solid #111622;
+  border: 2px solid #111622;
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.38),
     0 3px 0 #820B43,
@@ -1884,7 +1915,7 @@
 /* Active Obsidian Charcoal Comic Queue Card with Themed Outer Rim */
 [data-ui-theme="pop"] .pop-queue-card-active {
   background: linear-gradient(105deg, var(--pop-card-active-start, #10151C) 0%, var(--pop-card-active-end, #15211A) 65%, var(--pop-card-active-start, #121B15) 100%);
-  border: 2.5px solid var(--pop-card-active-border, #D8FA24);
+  border: 2px solid var(--pop-card-active-border, #D8FA24);
   box-shadow:
     0 0 0 2px #111622,
     0 3.5px 0 #111622,
@@ -1922,9 +1953,9 @@
 [data-ui-theme="pop"] .pop-sheet-shell .candy-card-active {
   background: linear-gradient(125deg, var(--pop-card-active-start, #131B20) 0%, var(--pop-card-active-end, #192E1C) 100%);
   color: #FFFFFF;
-  border: 2.2px solid var(--pop-card-active-border, #C8FA24);
+  border: 2px solid var(--pop-card-active-border, #C8FA24);
   box-shadow:
-    0 0 0 1.8px #111622,
+    0 0 0 2px #111622,
     0 3px 0 #111622;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 }
@@ -2019,7 +2050,7 @@
   color: #FFFFFF;
   border: 2px solid var(--pop-pill-active-border, #8AF724);
   box-shadow:
-    0 0 0 1.5px #111622,
+    0 0 0 2px #111622,
     0 2.5px 0 #111622;
 }
 
@@ -2091,7 +2122,7 @@
   background: linear-gradient(135deg, var(--pop-pill-active-top, #162B1A) 0%, var(--pop-pill-active-bot, #101E13) 100%);
   border: 2px solid var(--pop-pill-active-border, #8AF724);
   box-shadow:
-    0 0 0 1.5px #111622,
+    0 0 0 2px #111622,
     0 2px 0 #111622;
 }
 

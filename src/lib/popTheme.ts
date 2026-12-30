@@ -124,6 +124,68 @@ export function buildPopHeaderCrestGeometry(
 }
 
 /**
+ * Builds one single continuous closed SVG outline path wrapping the entire Neo-Pop sheet
+ * (top stepped crest -> right edge -> bottom-right arc -> bottom edge -> bottom-left arc -> left edge).
+ */
+export function buildPopSheetFramePath(
+  rawWidth: number,
+  rawHeight: number,
+  options?: {
+    headerHeight?: number;
+    shelfY?: number;
+    rightShelfY?: number;
+    strokeWidth?: number;
+    rightRadius?: number;
+    bottomRadius?: number;
+    crestEndRatio?: number;
+  }
+): {
+  width: number;
+  height: number;
+  strokeWidth: number;
+  path: string;
+} {
+  const headerHeight = options?.headerHeight ?? 80;
+  const strokeWidth = options?.strokeWidth ?? 2.3;
+  const half = strokeWidth / 2;
+  const geom = buildPopHeaderCrestGeometry(rawWidth, {
+    height: headerHeight,
+    shelfY: options?.shelfY ?? 61,
+    rightShelfY: options?.rightShelfY ?? 39,
+    strokeWidth,
+    rightRadius: options?.rightRadius ?? 18,
+    crestEndRatio: options?.crestEndRatio,
+  });
+
+  const width = geom.width;
+  const height = Math.max(headerHeight + 48, Math.round(Number.isFinite(rawHeight) ? rawHeight : 400));
+  const xL = half;
+  const xR = width - half;
+  const yB = height - half;
+  const bottomRadius = Math.max(
+    8,
+    Math.min(options?.bottomRadius ?? 24, (width - strokeWidth) / 2, (height - headerHeight) / 2)
+  );
+
+  // Strip the trailing vertical drop to headerHeight and extend continuously down around the bottom
+  const topSegments = geom.strokePath
+    .replace(/^M\s+[^\s]+\s+[^\s]+\s+/, '')
+    .replace(/\s+L\s+[^\s]+\s+[^\s]+$/, '');
+
+  const path = [
+    `M ${xL} ${(yB - bottomRadius).toFixed(2)}`,
+    topSegments,
+    `L ${xR} ${(yB - bottomRadius).toFixed(2)}`,
+    `A ${bottomRadius.toFixed(2)} ${bottomRadius.toFixed(2)} 0 0 1 ${(xR - bottomRadius).toFixed(2)} ${yB.toFixed(2)}`,
+    `L ${(xL + bottomRadius).toFixed(2)} ${yB.toFixed(2)}`,
+    `A ${bottomRadius.toFixed(2)} ${bottomRadius.toFixed(2)} 0 0 1 ${xL} ${(yB - bottomRadius).toFixed(2)}`,
+    'Z',
+  ].join(' ');
+
+  return { width, height, strokeWidth, path };
+}
+
+/**
  * Returns the polygon/rounded clip geometry for the slanted comic tab indicator in pop mode.
  * First tab is rounded on the left and slanted on the right (`/`), middle tabs are parallelograms,
  * last tab is slanted on the left and rounded on the right.
@@ -266,6 +328,96 @@ export function buildRoundedPentagonMorphPaths(
     circleRadius,
     sampleCount: safeSamples,
   };
+}
+
+export interface PopHalftoneDot {
+  x: number;
+  y: number;
+  r: number;
+}
+
+export interface PopHalftoneGridOptions {
+  xMin: number;
+  xMax: number;
+  yMin: number;
+  yMax: number;
+  spacing: number;
+  minRadius: number;
+  maxRadius: number;
+  direction: 'left-to-right' | 'top-right' | 'bottom-right' | 'top-left';
+  angleDeg?: number;
+  minVisibleRadius?: number;
+  /** Exponent curve for radius progression (>1 keeps start dots tiny and accelerates growth toward peak). */
+  power?: number;
+}
+
+/**
+ * Generates a rotated comic Ben-Day halftone dot lattice where each circle's radius
+ * graduates smoothly across the requested direction instead of using flat uniform dots.
+ */
+export function buildPopHalftoneGrid(opts: PopHalftoneGridOptions): PopHalftoneDot[] {
+  const {
+    xMin,
+    xMax,
+    yMin,
+    yMax,
+    spacing,
+    minRadius,
+    maxRadius,
+    direction,
+    angleDeg = -14,
+    minVisibleRadius = 0.25,
+    power = 1.45,
+  } = opts;
+
+  const width = Math.max(1, xMax - xMin);
+  const height = Math.max(1, yMax - yMin);
+  const step = Math.max(3, spacing);
+  const cx = (xMin + xMax) * 0.5;
+  const cy = (yMin + yMax) * 0.5;
+  const rad = (angleDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+
+  const halfSpan = Math.hypot(width, height) * 0.5 + step * 2;
+  const cols = Math.ceil(halfSpan / step);
+  const safePower = Math.max(0.4, power);
+  const dots: PopHalftoneDot[] = [];
+
+  for (let row = -cols; row <= cols; row++) {
+    const ly = row * step;
+    for (let col = -cols; col <= cols; col++) {
+      const lx = col * step;
+      const x = cx + lx * cos - ly * sin;
+      const y = cy + lx * sin + ly * cos;
+      if (x < xMin || x > xMax || y < yMin || y > yMax) continue;
+
+      const nx = (x - xMin) / width;
+      const ny = (y - yMin) / height;
+
+      let t = nx;
+      if (direction === 'top-right') {
+        t = nx * 0.84 + (1 - ny) * 0.16;
+      } else if (direction === 'bottom-right') {
+        t = nx * 0.64 + ny * 0.36;
+      } else if (direction === 'top-left') {
+        t = (1 - nx) * 0.42 + (1 - ny) * 0.58;
+      }
+
+      const clampedT = Math.max(0, Math.min(1, t));
+      const easedT = Math.pow(clampedT, safePower);
+      const r = minRadius + (maxRadius - minRadius) * easedT;
+      if (r < minVisibleRadius) continue;
+
+      dots.push({
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        r: Number(r.toFixed(2)),
+      });
+    }
+  }
+
+  return dots;
 }
 
 /**

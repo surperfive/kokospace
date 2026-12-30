@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Dices, Check, X, RotateCcw, Upload, Sparkles, UserCog } from 'lucide-react';
 import { AvatarConfig, AvatarPartPluginItem, CustomAvatarLayers } from '../types/metaverse';
 import { DEFAULT_AVATAR, HAIR_PALETTE, OUTFIT_PALETTE, SKIN_PALETTE } from '../data/maps';
@@ -6,7 +6,7 @@ import { AvatarPreviewCanvas, type PreviewPoseMode } from './AvatarPreviewCanvas
 import { MobileBottomSheet } from './MobileBottomSheet';
 import { SlidingTabTrack } from './SlidingTabTrack';
 import { usePopSheetPalette } from './PopSheetChrome';
-import { useActiveUiTheme } from '../lib/popTheme';
+import { buildPopHalftoneGrid, useActiveUiTheme } from '../lib/popTheme';
 import {
   getDefaultSwatchKindForTab,
   getNextPreviewPose,
@@ -800,8 +800,6 @@ const PopWardrobeTile: React.FC<{
   thumbBgClass?: string;
 }> = ({ label, thumb, active, onClick, thumbBgClass = 'bg-white' }) => {
   const palette = usePopSheetPalette();
-  const uid = useId().replace(/:/g, '');
-  const cornerGradId = `ward-tile-corner-${uid}`;
 
   return (
     <button
@@ -812,35 +810,31 @@ const PopWardrobeTile: React.FC<{
       style={
         active
           ? {
-              border: `2.4px solid ${palette.cardActiveBorder}`,
-              boxShadow: `0 0 0 1.5px #111622, 0 2.5px 0 #111622`,
+              border: `2px solid ${palette.cardActiveBorder}`,
+              boxShadow: `0 0 0 2px #111622, 0 2.5px 0 #111622`,
             }
           : {
-              border: '1.8px solid #111622',
-              boxShadow: '0 2px 0 rgba(17, 22, 34, 0.12)',
+              border: '2px solid #111622',
+              boxShadow: '0 2px 0 rgba(17, 22, 34, 0.14)',
             }
       }
     >
-      {/* Top-left corner accent: bold notched dark-ink badge when active, soft merged gradient when idle */}
+      {/* Top-left corner accent: bold notched dark-ink badge when active, crisp stepped color blocks when idle */}
       <svg
         aria-hidden="true"
         viewBox="0 0 24 24"
         className="pointer-events-none absolute top-0 left-0 w-[18px] h-[18px]"
       >
-        <defs>
-          <linearGradient id={cornerGradId} x1="2" y1="2" x2="12" y2="12" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor={active ? palette.tabRim : palette.idleSlashA} stopOpacity={active ? 0.98 : 0.72} />
-            <stop offset="65%" stopColor={palette.idleSlashB} stopOpacity={active ? 0.85 : 0.36} />
-            <stop offset="100%" stopColor={palette.idleSlashB} stopOpacity="0" />
-          </linearGradient>
-        </defs>
         {active ? (
           <>
             <polygon points="0,0 18,0 0,18" fill="#111622" />
             <polygon points="0,0 12.5,0 0,12.5" fill={palette.tabRim} />
           </>
         ) : (
-          <polygon points="0,0 20,0 0,20" fill={`url(#${cornerGradId})`} />
+          <>
+            <polygon points="0,0 10,0 0,10" fill={palette.idleSlashA} fillOpacity="0.88" />
+            <polygon points="10,0 17,0 0,17 0,10" fill={palette.idleSlashB} fillOpacity="0.55" />
+          </>
         )}
       </svg>
 
@@ -880,9 +874,23 @@ const PopWardrobeStudio: React.FC<PopWardrobeStudioProps> = ({
   onCustomLayerFile,
 }) => {
   const palette = usePopSheetPalette();
-  const uid = useId().replace(/:/g, '');
-  const stageCornerId = `pop-ward-stage-corner-${uid}`;
-  const stageDotsId = `pop-ward-stage-dots-${uid}`;
+  const stageDots = useMemo(
+    () =>
+      buildPopHalftoneGrid({
+        xMin: 4,
+        xMax: 136,
+        yMin: 4,
+        yMax: 120,
+        spacing: 9.0,
+        minRadius: 0.1,
+        maxRadius: 3.35,
+        direction: 'top-left',
+        angleDeg: -14,
+        minVisibleRadius: 0.36,
+        power: 1.45,
+      }),
+    []
+  );
 
   const swatchConfig =
     swatchKind === 'hair'
@@ -923,35 +931,47 @@ const PopWardrobeStudio: React.FC<PopWardrobeStudioProps> = ({
         {/* ===============================================================
             LEFT COLUMN: Full-Height Character Studio Card
            =============================================================== */}
-        <div className="relative overflow-hidden rounded-[20px] border-[2.2px] border-[#111622] bg-white shadow-[0_3px_0_rgba(17,22,34,0.16)] flex flex-col items-center justify-between pt-2 pb-3 px-1">
-          {/* Comic Backdrop Texture (Merged corner gradient + star watermark + sparkles + slashes) */}
+        <div className="relative overflow-hidden rounded-[20px] border-[2px] border-[#111622] bg-white shadow-[0_3px_0_rgba(17,22,34,0.16)] flex flex-col items-center justify-between pt-2 pb-3 px-1">
+          {/* Comic Backdrop Texture (star watermark + bottom slashes) */}
           <svg
             aria-hidden="true"
             viewBox="0 0 140 360"
             preserveAspectRatio="none"
             className="pointer-events-none select-none absolute inset-0 w-full h-full"
           >
-            <defs>
-              <linearGradient id={stageCornerId} x1="4" y1="4" x2="26" y2="26" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor={palette.idleSlashA} stopOpacity="0.95" />
-                <stop offset="52%" stopColor={palette.idleSlashB} stopOpacity="0.65" />
-                <stop offset="100%" stopColor={palette.idleSlashB} stopOpacity="0" />
-              </linearGradient>
-              <pattern id={stageDotsId} width="10" height="10" patternUnits="userSpaceOnUse">
-                <circle cx="3" cy="3" r="1.4" fill="#CBD5E1" fillOpacity="0.38" />
-              </pattern>
-            </defs>
-            <rect x="0" y="0" width="140" height="130" fill={`url(#${stageDotsId})`} opacity="0.65" />
             {/* Faint giant star silhouette behind chibi preview */}
             <path
               d="M70 116 L86 158 L130 161 L95 188 L106 232 L70 208 L34 232 L45 188 L10 161 L54 158 Z"
               fill="#EFF3F9"
               fillOpacity="0.72"
             />
-            <polygon points="0,0 44,0 0,44" fill={`url(#${stageCornerId})`} />
             {/* Bottom-right diagonal speed slashes matching mockup */}
             <polygon points="88,360 122,324 134,324 100,360" fill={palette.bandAccentSlash} fillOpacity="0.72" />
             <polygon points="108,360 140,326 140,340 120,360" fill={palette.idleSlashA} fillOpacity="0.85" />
+          </svg>
+
+          {/* 1:1 Halftone Dot-Size Gradient in top shoulder */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 140 124"
+            preserveAspectRatio="xMinYMin meet"
+            className="pointer-events-none select-none absolute top-0 left-0 w-full h-auto"
+          >
+            <g fill="#CBD5E1" fillOpacity="0.64">
+              {stageDots.map((dot, idx) => (
+                <circle key={idx} cx={dot.x} cy={dot.y} r={dot.r} />
+              ))}
+            </g>
+          </svg>
+
+          {/* Top-left 1:1 2-tone stepped color-block corner accent */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 38 38"
+            className="pointer-events-none select-none absolute top-0 left-0 w-[38px] h-[38px]"
+          >
+            <polygon points="0,0 18,0 0,18" fill={palette.idleSlashA} fillOpacity="0.96" />
+            <polygon points="18,0 30,0 0,30 0,18" fill={palette.idleSlashB} fillOpacity="0.62" />
           </svg>
 
           {/* Subtle Pose Cycle Pill (待机 / 行走 / 举起) */}
@@ -964,7 +984,7 @@ const PopWardrobeStudio: React.FC<PopWardrobeStudioProps> = ({
               }}
               aria-label={`切换动作（当前：${getPreviewPoseLabel(previewMode)}）`}
               title="点击切换待机 / 行走 / 举起"
-              className="px-2 py-0.5 rounded-full bg-white/95 border-[1.6px] border-[#111622] text-[9.5px] font-black text-[#111622] shadow-[0_1.5px_0_#111622] cursor-pointer hover:brightness-95 active:translate-y-0.5"
+              className="px-2 py-0.5 rounded-full bg-white/95 border-[2px] border-[#111622] text-[9.5px] font-black text-[#111622] shadow-[0_2px_0_#111622] cursor-pointer hover:brightness-95 active:translate-y-0.5"
             >
               {getPreviewPoseLabel(previewMode)}
             </button>
@@ -986,7 +1006,7 @@ const PopWardrobeStudio: React.FC<PopWardrobeStudioProps> = ({
                   d="M10 1 Q11.5 8.5 19 10 Q11.5 11.5 10 19 Q8.5 11.5 1 10 Q8.5 8.5 10 1 Z"
                   fill={palette.sparkleLight}
                   stroke="#111622"
-                  strokeWidth="1.4"
+                  strokeWidth="1.9"
                 />
               </svg>
               <svg
@@ -1034,7 +1054,7 @@ const PopWardrobeStudio: React.FC<PopWardrobeStudioProps> = ({
               onChange={(e) => onChangeName(e.target.value)}
               placeholder="输入昵称"
               aria-label="玩家昵称"
-              className="mt-2.5 w-[100px] min-[420px]:w-[114px] h-[25px] px-2 rounded-full bg-[#F5F8FC] border-[1.6px] border-[#111622]/25 focus:border-[#111622] text-[10px] font-black text-center text-[#111622] outline-none transition-colors"
+              className="mt-2.5 w-[100px] min-[420px]:w-[114px] h-[25px] px-2 rounded-full bg-[#F5F8FC] border-[2px] border-[#111622]/25 focus:border-[#111622] text-[10px] font-black text-center text-[#111622] outline-none transition-colors"
             />
           </div>
         </div>
@@ -1066,14 +1086,14 @@ const PopWardrobeStudio: React.FC<PopWardrobeStudioProps> = ({
                 d="M10 1.5 L12.4 7.2 L18.5 7.8 L13.8 11.8 L15.2 17.8 L10 14.5 L4.8 17.8 L6.2 11.8 L1.5 7.8 L7.6 7.2 Z"
                 fill={palette.bandAccentSlash}
                 stroke="#111622"
-                strokeWidth="1.6"
+                strokeWidth="1.9"
                 strokeLinejoin="round"
               />
             </svg>
           </div>
 
           {/* Rounded White Selector Grid Card + Docked Swatch Row */}
-          <div className="flex-1 min-h-0 flex flex-col rounded-[20px] border-[2.2px] border-[#111622] bg-white shadow-[0_3px_0_rgba(17,22,34,0.16)] overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col rounded-[20px] border-[2px] border-[#111622] bg-white shadow-[0_3px_0_rgba(17,22,34,0.16)] overflow-hidden">
             {/* Scrollable 3x3 Grid Region */}
             <div className="flex-1 min-h-0 max-h-[304px] overflow-y-auto overscroll-contain p-1.5 space-y-2">
               {activeTab === 'preset' && (
@@ -1177,7 +1197,7 @@ const PopWardrobeStudio: React.FC<PopWardrobeStudioProps> = ({
                   </div>
 
                   {/* Custom PNG Layer Replacement Strip */}
-                  <div className="p-2 rounded-[14px] border-[1.6px] border-[#111622]/20 bg-[#F8FAFC]">
+                  <div className="p-2 rounded-[14px] border-[1.8px] border-[#111622]/20 bg-[#F8FAFC]">
                     <div className="text-[10px] font-bold text-[#5C697A] mb-1.5">自定义 PNG 替换图层</div>
                     <div className="grid grid-cols-3 gap-1">
                       {CUSTOM_LAYER_SLOTS.map((slot) => {
